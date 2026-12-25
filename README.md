@@ -2,6 +2,8 @@
 
 Skylanders Battlecast (Android, 2016) stopped working when its servers closed. BattleREcast brings **version 1.4.1187** back with a small server, inside the game itself or on your own PC, and with **real player vs player matches**.
 
+**As faithful to the original as possible.** The cards, characters, statistics, missions and pictures are those of the game. When a text of the game has not been found, its internal name is shown: nothing is invented to fill the gap. The original server was lost, so part of what it sent had to be rebuilt, such as the odds in packs, some prices and the daily quests. [Here is the full list](#what-is-original-and-what-is-rebuilt), with everything that was added.
+
 **No game file is included.** You need your own copy of the original game: the 1.4.1187 APK and its OBB file. Please do not ask for them here.
 
 *Version française plus bas.*
@@ -14,6 +16,7 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 - **On a phone without a PC**: the server is inside the game
 - **Multiplayer**: two people, on the same network or far apart, play a real versus match. Wins, XP and quests count for both
 - **Free Play**: a battle against the computer where you choose the stage, the music, the enemies and their level
+- **All the characters**: with **unlock all**, the enemies and the bosses can be in your team too
 - **HD graphics** and **the real Kaos**, if you also have the iPad version of the game (see below)
 - Coins are free. The game can no longer start a real payment
 - Up to 240 fps, set in the game
@@ -22,8 +25,11 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 
 ## Screenshots
 
+<img src="images/characters.jpg" width="100%" alt="Choice of the team, with the enemies and bosses">
+
 <img src="images/story.jpg" width="49%" alt="Story mode: the map of the realms"> <img src="images/free-play.jpg" width="49%" alt="Free Play in the choice of the game mode">
-<img src="images/collection.jpg" width="49%" alt="Collection of cards, with unlock all"> <img src="images/shop.jpg" width="49%" alt="Shop: featured cards">
+<img src="images/collection.jpg" width="49%" alt="Collection of cards, with unlock all"> <img src="images/packs.jpg" width="49%" alt="Cards from a pack">
+<img src="images/shop.jpg" width="49%" alt="Shop: featured cards"> <img src="images/spin.jpg" width="49%" alt="Daily spin">
 <img src="images/quests.jpg" width="49%" alt="Daily quests"> <img src="images/challenge.jpg" width="49%" alt="Challenge sent to a friend">
 <img src="images/settings.jpg" width="49%" alt="Settings window with MAX FPS: 240"> <img src="images/free-cam.jpg" width="49%" alt="Free camera above the Air stage">
 <img src="images/debug-menu.jpg" width="49%" alt="The developers' debug menu during a battle"> <img src="images/debug-effects.jpg" width="49%" alt="DEBUG CHEATS: the effects viewer">
@@ -145,7 +151,8 @@ The licence key shipped with the game was cancelled. Create a free Basic licence
 The game itself is original. The server was lost, so its answers had to be rebuilt.
 
 - **Texts:** 1,771 of 3,427 are filled in. They come from the game, videos, screenshots, the wiki and other fans. The others show their internal name, such as `friends_status_offline`. Nothing is invented to fill a gap.
-- **Rebuilt values:** XP per match, some level-up prices, the odds in packs, the magic ticket meter and the daily coins are estimates based on what could be observed.
+- **Rebuilt, because it came from the server:** XP per match, the Skylanders Level, some level-up prices, the content and the odds of packs, the prizes of the daily spin, the cards on sale each day, the magic ticket meter, the daily coins and the time to answer a challenge. They are based on what could be observed, and estimated where nothing was found.
+- **Daily quests:** their kinds come from the game. Their wording, goals and rewards are rebuilt.
 - **Free Play:** the game's files contain an unfinished mode with this name. Its settings window, its picture (made from the game's own pictures, on your device) and the choice of the enemies are new.
 - **Added:** the free camera, the DEBUG CHEATS menu, infinite turn and invincibility. The other cheat commands are the developers' own.
 - **Changed on purpose:** no Google sign-in, no statistics sent to Google, higher picture quality, English voices, no waiting before a match against the computer.
@@ -176,6 +183,8 @@ The server's messages are in French for now.
 ## En français
 
 **BattleREcast** refait marcher **Skylanders Battlecast 1.4.1187**, sur téléphone Android ou dans BlueStacks 5, et permet de jouer **à deux en vrai**. Aucun fichier du jeu n'est fourni : il te faut ton APK 1.4.1187 et son fichier OBB, ou ton fichier `.xapk`, qui contient les deux.
+
+**Le plus fidèle possible au jeu d'origine :** les cartes, les personnages, les statistiques, les missions et les images sont ceux du jeu. Quand un texte du jeu n'a pas été retrouvé, son nom interne s'affiche : rien n'est inventé pour boucher le trou. Le serveur d'origine étant perdu, une partie de ce qu'il envoyait est reconstituée (contenu des packs, certains prix, quêtes du jour…). La liste complète, avec ce qui a été ajouté, est plus haut, en anglais.
 
 1. Télécharge `BattlecastBuilder.exe` dans la page Releases et ouvre-le. Pas besoin de Python.
 2. Choisis ton APK et ton OBB (ou seulement ton `.xapk`), puis appuie sur **Build**.
