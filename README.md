@@ -157,8 +157,6 @@ The game itself is original. The server was lost, so its answers had to be rebui
 - **Added:** the free camera, the DEBUG CHEATS menu, infinite turn and invincibility. The other cheat commands are the developers' own.
 - **Changed on purpose:** no Google sign-in, no statistics sent to Google, higher picture quality, English voices, no waiting before a match against the computer.
 
-**AI was used in this project.** The game stays true to what it was at the time: its pictures and voices are the original ones, and the recovered texts were not generated. Many of them were tracked down by hand, in old videos, in screenshots and on the wiki. A lot of work went into this, with tests in the real game all along the way.
-
 If you have a video, a screenshot or a memory that proves something wrong, open an issue.
 
 To fill in missing texts, open `http://localhost:8000/editor` on the PC.
@@ -188,8 +186,6 @@ The server's messages are in French for now.
 
 **Le plus fidèle possible au jeu d'origine :** les cartes, les personnages, les statistiques, les missions et les images sont ceux du jeu. Quand un texte du jeu n'a pas été retrouvé, son nom interne s'affiche : rien n'est inventé pour boucher le trou. Le serveur d'origine étant perdu, une partie de ce qu'il envoyait est reconstituée (contenu des packs, certains prix, quêtes du jour…). La liste complète, avec ce qui a été ajouté, est plus haut, en anglais.
 
-**Une IA a été utilisée dans ce projet.** Le jeu reste fidèle à ce qu'il était à l'époque : ses images et ses voix sont celles d'origine, et les textes retrouvés n'ont pas été générés. Beaucoup ont été cherchés à la main, dans de vieilles vidéos, des captures et sur le wiki. Il y a eu beaucoup de travail derrière, avec des tests dans le vrai jeu tout du long.
-
 1. Télécharge `BattlecastBuilder.exe` dans la page Releases et ouvre-le. Pas besoin de Python.
 2. Choisis ton APK et ton OBB (ou seulement ton `.xapk`), puis appuie sur **Build**.
 3. Désinstalle le jeu d'origine s'il est installé.
@@ -210,3 +206,7 @@ Il existe aussi une version BlueStacks avec le serveur sur le PC : voir plus hau
 The code of this project is under the [MIT licence](LICENSE). This does not cover the game, its names, its texts, its data and its pictures (screenshots included), nor the programs listed in [CREDITS.md](CREDITS.md), which keep their own licences.
 
 Unofficial fan project, not affiliated with or endorsed by Activision. Skylanders and Skylanders Battlecast are trademarks of Activision Publishing, Inc. The game, its names, its texts and its pictures belong to their owners.
+
+<sub>AI was used in this project. The game stays true to what it was at the time: its pictures and voices are the original ones, and the recovered texts were not generated. Many of them were tracked down by hand, in old videos, in screenshots and on the wiki. A lot of work went into this, with tests in the real game all along the way.</sub>
+
+<sub>Une IA a été utilisée dans ce projet. Le jeu reste fidèle à ce qu'il était à l'époque : ses images et ses voix sont celles d'origine, et les textes retrouvés n'ont pas été générés. Beaucoup ont été cherchés à la main, dans de vieilles vidéos, des captures et sur le wiki. Il y a eu beaucoup de travail derrière, avec des tests dans le vrai jeu tout du long.</sub>
