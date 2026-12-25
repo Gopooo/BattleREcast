@@ -1,0 +1,182 @@
+# BattleREcast
+
+Skylanders Battlecast (Android, 2016) stopped working when its servers closed. BattleREcast brings **version 1.4.1187** back with a small server, inside the game itself or on your own PC, and with **real player vs player matches**.
+
+**No game file is included.** You need your own copy of the original game: the 1.4.1187 APK and its OBB file. Please do not ask for them here.
+
+*Version française plus bas.*
+
+## What works
+
+- Story mode, versus against the computer, collection, decks, packs, daily spin, quests, featured cards, shop
+- **On a phone without a PC**: the server is inside the game
+- **Multiplayer**: two people, on the same network or far apart, play a real versus match. Wins, XP and quests count for both
+- **Free Play**: a battle against the computer where you choose the stage, the music, the enemies and their level
+- **HD graphics** and **the real Kaos**, if you also have the iPad version of the game (see below)
+- Coins are free. The game can no longer start a real payment
+- Up to 240 fps, set in the game
+- Card scanning, with your own free Vuforia key
+- Automatic backups of your save
+
+## Install (Android phone or BlueStacks 5)
+
+The same APK works for both. The server is inside the game: nothing else to run.
+
+1. On a Windows PC, download `BattlecastBuilder.exe` from the **Releases** page of this project and open it. There is nothing to install. Windows may warn that it does not know the program: choose **More info**, then **Run anyway**.
+2. Choose your original APK and its OBB file (`main.1187.com.activision.skylanders.battlecast.sl.obb`), then press **Build**. If your copy of the game is a single `.xapk` file, choose only that: it contains both.
+3. If the original game is installed, uninstall it first: the new one is signed with another key.
+4. Install the new `Battlecast.apk` (about 580 MB, more with the iPad version):
+   - **Phone:** copy it to the phone and open it. If Play Protect complains, choose **More details**, then **Install anyway**.
+   - **BlueStacks:** drag it into the BlueStacks window. It is a large file: if BlueStacks says that something is not responding, choose **Wait**.
+
+The PC is only needed to build the file. After that, the game runs everything by itself. Without the OBB file, the APK is small and asks for it at the first start.
+
+If you would rather not run an .exe, or are not on Windows: put the APK and the OBB in this project's folder and run `build_phone_apk.bat`, or `python patch_apk.py --phone`. The result is the same, named `Battlecast-phone.apk`. The script does not read `.xapk` files: rename yours to `.zip` and take the APK and the OBB out of it.
+
+- To update the game later, build the new version with the same .exe on the same PC, then install it over the old one. Your save stays.
+- Android 5 or newer. The game is 32-bit only: some recent phones cannot run it.
+- Your save is inside the game. To move it to another device, use **Copy my save** and **Use a save file** in MORE OPTIONS.
+- Uninstalling the game deletes the save.
+- Confirmed on a Samsung Galaxy S10 (story and online). Also runs in BlueStacks 5. Reports from other devices are welcome.
+- Your signing key is created at the first build. Keep it, or you will not be able to update the game without uninstalling it. The .exe puts it in `%APPDATA%\Battlecast Builder`, the script puts it next to itself (`signing-key.p12`).
+
+### HD graphics from the iPad version (optional)
+
+The Android version has smaller pictures and simplified battle stages, and the model of the real Kaos is missing from it: his hologram stays at the end of the last mission. The iPad version has all of this.
+
+If you have your own copy of the **iPad version 1.4.3673** (`.ipa` file), choose it in the third box of `BattlecastBuilder.exe`. The builder converts its graphics for Android on your PC:
+
+- the 10 battle stages as they are on iPad, with real shadows and more objects
+- larger pictures for the characters, cards, menus and effects, only where the iPad's are better
+- the real Kaos, in the last mission and as a playable character with **unlock all**
+
+The conversion takes a few minutes. The new APK is about 900 MB, and the game needs about 3 GB of free space on the device. The stages are heavier to draw, so an old phone can be slower with them. You can play online with friends who do not have the HD graphics.
+
+This only works with the .exe, for the version with the server inside the game. As with the rest, please do not ask for the file here.
+
+## Other way: BlueStacks with the server on the PC
+
+More steps, but you can open the server's pages in your PC's browser, change its code and use the text editor.
+
+You need [Python 3.8 or newer](https://www.python.org/downloads/) and BlueStacks 5.
+
+1. Download this project and put your original APK in its folder.
+2. Open PowerShell in the folder and build the playable APK:
+
+   ```
+   python -m pip install cryptography
+   python patch_apk.py
+   ```
+
+   Or double-click `build_bluestacks_apk.bat`, which does the same.
+
+   Your original APK is only read. The result is `Battlecast-patched.apk`.
+3. If the original game is installed, uninstall it first: the new one is signed with another key.
+4. In BlueStacks, turn on **Settings > Advanced > Android Debug Bridge**. Then install the game and its OBB file. Keep the OBB's original name:
+
+   ```
+   $adb = "C:\Program Files\BlueStacks_nxt\HD-Adb.exe"
+   $obb = Get-Item "C:\path\to\main.*.com.activision.skylanders.battlecast.sl.obb"
+   & $adb connect 127.0.0.1:5555
+   & $adb install Battlecast-patched.apk
+   & $adb push $obb.FullName "/sdcard/Android/obb/com.activision.skylanders.battlecast.sl/$($obb.Name)"
+   ```
+5. Double-click `start_server.bat`, keep its window open, and start the game.
+
+Your save is `save.json`, next to the server.
+
+## New buttons in the game's Settings
+
+These three buttons used to open web pages that no longer exist.
+
+| Button | What it does |
+|---|---|
+| **MAX FPS** | 30, 60, 90, 120, 144, 165 or 240 |
+| **VUFORIA KEY** | Paste your own key to scan real cards |
+| **MORE OPTIONS** | Your name and friend code, VS against a friend, backups, new game, and **unlock all**: every card and mission, and you can put the enemies and bosses in your team (Kaos is in the Magic tab) |
+
+If you use the server on the PC, you can also open the last two in your browser: `http://localhost:8000/vuforia` and `http://localhost:8000/options`.
+
+With **unlock all**, two more buttons appear in the Settings window during a battle against the computer:
+
+- **FREE CAM**: move the camera freely around the stage
+- **DEBUG CHEATS**: the developers' own test commands, a viewer for characters, cards, animations and effects (some of them were never used in the game), infinite turn and invincibility
+
+They never work in a match against another player.
+
+## Multiplayer
+
+The game's own friends list works again. Each player runs their own server and keeps their own save. There is nothing to set up on the router.
+
+1. Open the friends list (green button). The first time, the game asks for your name. Your full name is then shown at the top, for example `Alex#K7QM2XPA`: give it to your friend.
+2. Your friend opens their list, presses **ADD** and types it. The part after `#` is enough.
+3. Accept the invitation in your own list. You can now see each other online and send a **challenge**.
+
+The VS button still plays against the computer. In MORE OPTIONS, you can make it wait for a friend instead.
+
+**How it works.** Nothing is hosted. The two servers exchange their addresses, encrypted, through the public message service [ntfy.sh](https://ntfy.sh). Then the match goes directly from one PC to the other. This means that your friends' PCs can see your Internet address: accept only people you trust. Once you have a friend, the server also asks your router to open UDP port 8001 while it runs (UPnP). To refuse, set `"upnp": false` in `options.json`. To turn off everything about friends, set `"amis": false`.
+
+If MORE OPTIONS says that your two connections block each other, both are of the strict kind. One of you has to use another connection, or both can use a VPN such as Tailscale with *Advanced: host address*.
+
+Confirmed between two PCs, and from a phone, over the Internet and on 4G. Not every pair of connections could be tested.
+
+## Card scanning
+
+The licence key shipped with the game was cancelled. Create a free Basic licence on [developer.vuforia.com](https://developer.vuforia.com), then paste it in VUFORIA KEY. It stays in `vuforia_key.txt` on your PC. **Never share that file.**
+
+## What is original and what is rebuilt
+
+The game itself is original. The server was lost, so its answers had to be rebuilt.
+
+- **Texts:** 1,771 of 3,427 are filled in. They come from the game, videos, screenshots, the wiki and other fans. The others show their internal name, such as `friends_status_offline`. Nothing is invented to fill a gap.
+- **Rebuilt values:** XP per match, some level-up prices, the odds in packs, the magic ticket meter and the daily coins are estimates based on what could be observed.
+- **Free Play:** the game's files contain an unfinished mode with this name. Its settings window, its picture (made from the game's own pictures, on your device) and the choice of the enemies are new.
+- **Added:** the free camera, the DEBUG CHEATS menu, infinite turn and invincibility. The other cheat commands are the developers' own.
+- **Changed on purpose:** no Google sign-in, no statistics sent to Google, higher picture quality, English voices, no waiting before a match against the computer.
+
+If you have a video, a screenshot or a memory that proves something wrong, open an issue.
+
+To fill in missing texts, open `http://localhost:8000/editor` on the PC.
+
+## Files
+
+| File | Content |
+|---|---|
+| `server.py` | The server. Python only, nothing to install |
+| `builder/` | Source code of `BattlecastBuilder.exe` (C#). `builder/build.sh` makes it, on Linux with Mono |
+| `build_phone_apk.bat`, `build_bluestacks_apk.bat` | Double-click to build the game with Python |
+| `patch_apk.py` | Builds the playable APK from yours |
+| `battlecast-phone.zip`, `phone/` | The server engine for the phone version, and how it was built |
+| `battlecast-1.4.1187.patch` | Only the differences. Useless without the original game |
+| `battlecast-definitions.txt` | Identifiers and statistics of cards and characters |
+| `localization.json` | Recovered texts |
+| `game/` | Source code (C#) of what is added inside the game: Free Play, free camera, cheats, iPad graphics |
+
+The server's messages are in French for now.
+
+---
+
+## En français
+
+**BattleREcast** refait marcher **Skylanders Battlecast 1.4.1187**, sur téléphone Android ou dans BlueStacks 5, et permet de jouer **à deux en vrai**. Aucun fichier du jeu n'est fourni : il te faut ton APK 1.4.1187 et son fichier OBB, ou ton fichier `.xapk`, qui contient les deux.
+
+1. Télécharge `BattlecastBuilder.exe` dans la page Releases et ouvre-le. Pas besoin de Python.
+2. Choisis ton APK et ton OBB (ou seulement ton `.xapk`), puis appuie sur **Build**.
+3. Désinstalle le jeu d'origine s'il est installé.
+4. Installe `Battlecast.apk` : copie-le sur le téléphone et ouvre-le, ou glisse-le dans la fenêtre de BlueStacks.
+
+**Graphismes HD et vrai Kaos (facultatif) :** si tu as aussi ta copie de la version iPad 1.4.3673 (`.ipa`), choisis-la dans la troisième case du builder. Il convertit les décors, les personnages, les cartes et les menus de l'iPad pour Android. L'APK fait alors environ 900 Mo.
+
+**Free Play** est un combat contre l'ordinateur où tu choisis le décor, la musique, les ennemis et leur niveau. Avec **unlock all** (dans MORE OPTIONS), la fenêtre Settings donne aussi une caméra libre et un menu de triche pendant les combats contre l'ordinateur.
+
+Il existe aussi une version BlueStacks avec le serveur sur le PC : voir plus haut, en anglais.
+
+**À deux :** chacun a son serveur. Dans la liste d'amis du jeu (bouton vert), ton nom complet s'affiche, par exemple `Alex#K7QM2XPA`. Ton ami le tape dans ADD, tu acceptes, et vous pouvez vous défier. Rien à régler sur la box.
+
+---
+
+## Licence
+
+The code of this project is under the [MIT licence](LICENSE). This does not cover the game, its names, its texts and its data, nor the programs listed in [CREDITS.md](CREDITS.md), which keep their own licences.
+
+Unofficial fan project, not affiliated with or endorsed by Activision. Skylanders and Skylanders Battlecast are trademarks of Activision Publishing, Inc. The game, its names and its texts belong to their owners.

@@ -1,0 +1,26 @@
+# Never publish: the game, your keys, your save
+*.apk
+*.obb
+*.xapk
+*.ipa
+*.shq
+*.slq
+*.sab
+*.dll
+*.p12
+*.keystore
+*.jks
+vuforia_key.txt
+save*.json
+options.json
+friends.json
+backups/
+*.bak
+*.tmp
+__pycache__/
+signing-key.*
+*.exe
+builder/payload.zip
+builder/Builder.gen.cs
+builder/app.res
+builder/reference-assemblies/
