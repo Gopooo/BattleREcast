@@ -50,7 +50,7 @@ If you have your own copy of the **iPad version 1.4.3673** (`.ipa` file), choose
 - larger pictures for the characters, cards, menus and effects, only where the iPad's are better
 - the real Kaos, in the last mission and as a playable character with **unlock all**
 
-The conversion takes a few minutes. The new APK is about 900 MB, and the game needs about 3 GB of free space on the device. The stages are heavier to draw, so an old phone can be slower with them. You can play online with friends who do not have the HD graphics.
+The conversion takes a few minutes. The new APK is about 750 MB, and the game needs about 3 GB of free space on the device. The stages are heavier to draw, so an old phone can be slower with them. Confirmed in BlueStacks 5, not yet on a phone: reports are welcome.
 
 This only works with the .exe, for the version with the server inside the game. As with the rest, please do not ask for the file here.
 
@@ -165,7 +165,7 @@ The server's messages are in French for now.
 3. Désinstalle le jeu d'origine s'il est installé.
 4. Installe `Battlecast.apk` : copie-le sur le téléphone et ouvre-le, ou glisse-le dans la fenêtre de BlueStacks.
 
-**Graphismes HD et vrai Kaos (facultatif) :** si tu as aussi ta copie de la version iPad 1.4.3673 (`.ipa`), choisis-la dans la troisième case du builder. Il convertit les décors, les personnages, les cartes et les menus de l'iPad pour Android. L'APK fait alors environ 900 Mo.
+**Graphismes HD et vrai Kaos (facultatif) :** si tu as aussi ta copie de la version iPad 1.4.3673 (`.ipa`), choisis-la dans la troisième case du builder. Il convertit les décors, les personnages, les cartes et les menus de l'iPad pour Android. L'APK fait alors environ 750 Mo. Testé dans BlueStacks 5, pas encore sur téléphone.
 
 **Free Play** est un combat contre l'ordinateur où tu choisis le décor, la musique, les ennemis et leur niveau. Avec **unlock all** (dans MORE OPTIONS), la fenêtre Settings donne aussi une caméra libre et un menu de triche pendant les combats contre l'ordinateur.
 
