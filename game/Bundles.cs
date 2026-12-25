@@ -8,7 +8,10 @@ public static class LocalBundles
 {
     public static string Find(Uri root, string name)
     {
-        string mine = Path.Combine(Application.persistentDataPath, "models/" + name);
+        // "mods" : fichiers mis par le joueur. Contrairement a "models", l'installation d'une autre version n'y touche pas.
+        string mine = Path.Combine(Application.persistentDataPath, "mods/" + name);
+        if (File.Exists(mine)) return mine;
+        mine = Path.Combine(Application.persistentDataPath, "models/" + name);
         return File.Exists(mine) ? mine : UriExtension.WithPath(root, name);
     }
 

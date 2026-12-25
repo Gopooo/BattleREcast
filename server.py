@@ -44,7 +44,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 SAVE_FILE = os.path.join(BASE_DIR, "save.json")
 OPTIONS_FILE = os.path.join(BASE_DIR, "options.json")
-SERVER_VERSION = "1.5.2"
+SERVER_VERSION = "1.7.0"
 
 
 def load_options():
@@ -120,6 +120,60 @@ def find_definitions_file():
 
 
 DEFINITIONS_FILE = find_definitions_file()
+
+
+# ============================================================
+# CARTES EN PLUS (dossier mods/cards)
+# ============================================================
+# Un fichier texte par carte : la copie d'un personnage du jeu, avec son propre nom et son propre modèle.
+# Le jeu lit les mêmes fichiers (game/Cards.cs). Sur le téléphone, ils sont dans le dossier du jeu.
+def extra_card_folders():
+    folders = [os.path.join(BASE_DIR, "mods", "cards")]
+    package = re.search(r"/([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)/files(?:/|$)", BASE_DIR.replace("\\", "/"))
+    if package:
+        folders.append("/storage/emulated/0/Android/data/" + package.group(1) + "/files/mods/cards")
+    return folders
+
+
+def load_extra_cards():
+    cards = {}
+    for folder in extra_card_folders():
+        try:
+            names = sorted(n for n in os.listdir(folder) if n.lower().endswith(".txt"))
+        except OSError:
+            continue
+        for name in names:
+            try:
+                with open(os.path.join(folder, name), encoding="utf-8-sig") as f:
+                    card = dict(line.strip().split("=", 1) for line in f if "=" in line)
+            except (OSError, ValueError) as e:
+                print("Carte en plus illisible :", name, e)
+                continue
+            guid = r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+            if (all(re.fullmatch(guid, card.get(k, "")) for k in ("id", "copy"))
+                    and re.fullmatch(r"[a-z0-9_]+", card.get("key", ""))):
+                cards.setdefault(card["id"], card)
+            else:
+                print("Carte en plus incomplète :", name)
+    return cards
+
+
+EXTRA_CARDS = load_extra_cards()
+
+
+def with_extra_cards(text):
+    """Ajoute les cartes en plus au texte des définitions : même élément, mêmes cartes réservées que le personnage copié."""
+    for def_id, card in list(EXTRA_CARDS.items()):
+        copy = card["copy"]
+        line = re.search(r"[^\n]*BATTLECAST_CHARDEF \| " + copy + r" \|[^\n]*\n", text)
+        if not line or def_id in text:
+            print("Carte en plus ignorée :", card.get("name", def_id))
+            del EXTRA_CARDS[def_id]
+            continue
+        new = re.sub(r'"characterlockey":"[^"]*"', '"characterlockey":"' + card["key"] + '"', line.group(0).replace(copy, def_id))
+        text = text[:line.end()] + new + text[line.end():]
+        text = re.sub(r'("LimitedToCharacter":\[[^\]]*"' + copy + '")', r'\1,"' + def_id + '"', text)
+    return text
 
 # ============================================================
 # PHYSICAL CARD SCANNER
@@ -439,6 +493,7 @@ def load_definitions():
         print("ERREUR lecture definitions :", e)
         return [], [], []
 
+    text = with_extra_cards(text)
     character_ids = re.findall(
         r"BATTLECAST_CHARDEF\s+\|\s+"
         r"([0-9a-fA-F\-]{36})\s+\|",
@@ -501,6 +556,8 @@ def load_definitions():
 ALL_CHARACTERS, ALL_CARDS, COLLECTABLE_CARDS = load_definitions()
 
 print("Personnages détectés :", len(ALL_CHARACTERS))
+if EXTRA_CARDS:
+    print("Cartes en plus :", ", ".join(c.get("name", d) for d, c in EXTRA_CARDS.items()))
 print("Cartes totales détectées :", len(ALL_CARDS))
 print("Cartes collectables détectées :", len(COLLECTABLE_CARDS))
 print("Total inventaire :", len(ALL_CHARACTERS) + len(ALL_CARDS))
@@ -2283,10 +2340,10 @@ def _read_definitions_text():
     try:
         try:
             with open(DEFINITIONS_FILE, "r", encoding="utf-16") as f:
-                return f.read()
+                return with_extra_cards(f.read())
         except UnicodeError:
             with open(DEFINITIONS_FILE, "r", encoding="utf-8") as f:
-                return f.read()
+                return with_extra_cards(f.read())
     except Exception as e:
         print("ERREUR lecture définitions (quests) :", e)
         return ""
@@ -2735,6 +2792,7 @@ def get_owned_character_ids():
     owned = set(OWNED_CHARACTERS or [])
     owned.update(d for d, c in PHYSICAL_CARDS.items() if int(c or 0) > 0 and d in ALL_CHARACTERS)
     owned.update(d for d, c in DIGITAL_CARDS.items() if int(c or 0) > 0 and d in ALL_CHARACTERS)
+    owned.update(d for d in EXTRA_CARDS if d in ALL_CHARACTERS)      # cartes en plus : toujours possédées
     return owned
 
 
@@ -3053,6 +3111,15 @@ def get_enemy_card_ids():
     Les types 64 et 128 sont leurs attaques, pas des cartes de deck."""
     return [d for d in ALL_CARDS if d not in COLLECTABLE_CARDS
             and CARD_INFO.get(d, {}).get("limited") and CARD_INFO[d].get("type") in (1, 2, 4, 512)]
+
+
+def decks_for_game():
+    """Une carte en plus retirée du dossier peut rester dans un deck : le jeu ne la connaît plus, elle n'est pas envoyée."""
+    known = set(ALL_CHARACTERS)
+    if not known:
+        return DECKS
+    return [dict(d, characters=[c for c in d["characters"] if not isinstance(c, str) or c in known])
+            if isinstance(d.get("characters"), list) else d for d in DECKS]
 
 
 # Vrai pendant une restauration : l'ancienne partie ne doit plus rien écrire.
@@ -6364,6 +6431,8 @@ class BattlecastHandler(BaseHTTPRequestHandler):
         if path == "/localization":
             localization = load_localization()
             print("[LOCALIZATION] sending", len(localization), "strings")
+            for card in EXTRA_CARDS.values():
+                localization[card["key"]] = card.get("name", "").upper() or card["key"]
             # Ce bouton ouvre maintenant la page de la clé (voir CLÉ VUFORIA).
             localization["mainmenu_privacy_policy_button_text"] = "VUFORIA KEY"
             localization["mainmenu_terms_of_service_button_text"] = "MORE OPTIONS"
@@ -6381,7 +6450,7 @@ class BattlecastHandler(BaseHTTPRequestHandler):
             # ATTENTION :
             # cette route doit rester un DeckList.
             self.send_json({
-                "decks": DECKS
+                "decks": decks_for_game()
             })
             return
 

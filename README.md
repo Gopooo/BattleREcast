@@ -79,6 +79,23 @@ The conversion takes a few minutes. The new APK is about 750 MB, and the game ne
 
 This only works with the .exe, for the version with the server inside the game. As with the rest, please do not ask for the file here.
 
+## Your own files
+
+The game looks in its `mods` folder first (`Android/data/com.activision.skylanders.battlecast.sl/files/mods`). Installing another version does not touch it.
+
+- **Other models:** use the same path as in the game, for example `mods/battlemode/characters/spyro.slq`.
+- **Extra cards:** one text file per card in `mods/cards`. The card is a copy of a character of the game (same health, attacks and cards), with its own name and its own model:
+
+  ```
+  copy=676b2e66-aded-4232-8919-deb8ec0ad8fb
+  id=52480001-676b-4232-8919-deb8ec0ad8fb
+  key=snap_shot_rh_name
+  name=SNAP SHOT (RH)
+  prefab=SnapShotRH
+  ```
+
+  `copy` is the ID of the character in `battlecast-definitions.txt`, `id` is any new one, and `prefab` is the name of the model in the copied character's file. Do not use an extra card against a friend who does not have it.
+
 ## Other way: BlueStacks with the server on the PC
 
 More steps, but you can open the server's pages in your PC's browser, change its code and use the text editor.
@@ -177,7 +194,7 @@ To fill in missing texts, open `http://localhost:8000/editor` on the PC.
 | `battlecast-definitions.txt` | Identifiers and statistics of cards and characters |
 | `localization.json` | Recovered texts |
 | `images/` | Screenshots of this page |
-| `game/` | Source code (C#) of what is added inside the game: Free Play, free camera, cheats, iPad graphics |
+| `game/` | Source code (C#) of what is added inside the game: Free Play, free camera, cheats, iPad graphics, extra cards |
 
 The server's messages are in French for now.
 
