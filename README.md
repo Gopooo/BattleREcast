@@ -2,7 +2,9 @@
 
 Skylanders Battlecast (Android, 2016) stopped working when its servers closed. BattleREcast brings **version 1.4.1187** back with a small server, inside the game itself or on your own PC, and with **real player vs player matches**.
 
-**As faithful to the original as possible.** The cards, characters, statistics, missions and pictures are those of the game. When a text of the game has not been found, its internal name is shown: nothing is invented to fill the gap. The original server was lost, so part of what it sent had to be rebuilt, such as the odds in packs, some prices and the daily quests. [Here is the full list](#what-is-original-and-what-is-rebuilt), with everything that was added.
+**As faithful to the original as possible.** The cards, characters, statistics, missions and pictures are those of the game. The original server was lost, so part of what it sent had to be rebuilt, such as the odds in packs, some prices and the daily quests. [Here is the full list](#what-is-original-and-what-is-rebuilt), with everything that was added.
+
+**Why some texts are missing.** The game did not contain its own texts. It downloaded them from the server each time it started, and kept no copy. When the server closed, they were lost, probably for good. 1,771 of 3,427 have been recovered so far. The others show their internal name, such as `friends_status_offline`: nothing is invented to fill the gap. An old video or screenshot of the game can bring one back.
 
 **No game file is included.** You need your own copy of the original game: the 1.4.1187 APK and its OBB file. Please do not ask for them here.
 
@@ -150,7 +152,7 @@ The licence key shipped with the game was cancelled. Create a free Basic licence
 
 The game itself is original. The server was lost, so its answers had to be rebuilt.
 
-- **Texts:** 1,771 of 3,427 are filled in. They come from the game, videos, screenshots, the wiki and other fans. The others show their internal name, such as `friends_status_offline`. Nothing is invented to fill a gap.
+- **Texts:** the 1,771 that were recovered come from what is left in the game's files, videos, screenshots, the wiki and other fans.
 - **Rebuilt, because it came from the server:** XP per match, the Skylanders Level, some level-up prices, the content and the odds of packs, the prizes of the daily spin, the cards on sale each day, the magic ticket meter, the daily coins and the time to answer a challenge. They are based on what could be observed, and estimated where nothing was found.
 - **Daily quests:** their kinds come from the game. Their wording, goals and rewards are rebuilt.
 - **Free Play:** the game's files contain an unfinished mode with this name. Its settings window, its picture (made from the game's own pictures, on your device) and the choice of the enemies are new.
@@ -184,7 +186,9 @@ The server's messages are in French for now.
 
 **BattleREcast** refait marcher **Skylanders Battlecast 1.4.1187**, sur téléphone Android ou dans BlueStacks 5, et permet de jouer **à deux en vrai**. Aucun fichier du jeu n'est fourni : il te faut ton APK 1.4.1187 et son fichier OBB, ou ton fichier `.xapk`, qui contient les deux.
 
-**Le plus fidèle possible au jeu d'origine :** les cartes, les personnages, les statistiques, les missions et les images sont ceux du jeu. Quand un texte du jeu n'a pas été retrouvé, son nom interne s'affiche : rien n'est inventé pour boucher le trou. Le serveur d'origine étant perdu, une partie de ce qu'il envoyait est reconstituée (contenu des packs, certains prix, quêtes du jour…). La liste complète, avec ce qui a été ajouté, est plus haut, en anglais.
+**Le plus fidèle possible au jeu d'origine :** les cartes, les personnages, les statistiques, les missions et les images sont ceux du jeu. Le serveur d'origine étant perdu, une partie de ce qu'il envoyait est reconstituée (contenu des packs, certains prix, quêtes du jour…). La liste complète, avec ce qui a été ajouté, est plus haut, en anglais.
+
+**Pourquoi il manque des textes :** le jeu ne contenait pas ses propres textes. Il les téléchargeait depuis le serveur à chaque démarrage, sans en garder de copie. À la fermeture du serveur, ils ont été perdus, sans doute pour toujours. 1 771 sur 3 427 ont été retrouvés pour l'instant. Les autres affichent leur nom interne, par exemple `friends_status_offline` : rien n'est inventé pour boucher le trou. Une vieille vidéo ou une capture du jeu peut permettre d'en retrouver un.
 
 1. Télécharge `BattlecastBuilder.exe` dans la page Releases et ouvre-le. Pas besoin de Python.
 2. Choisis ton APK et ton OBB (ou seulement ton `.xapk`), puis appuie sur **Build**.
