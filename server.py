@@ -44,7 +44,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 SAVE_FILE = os.path.join(BASE_DIR, "save.json")
 OPTIONS_FILE = os.path.join(BASE_DIR, "options.json")
-SERVER_VERSION = "1.7.0"
+SERVER_VERSION = "1.7.1"
 
 
 def load_options():
@@ -159,10 +159,11 @@ def load_extra_cards():
 
 
 EXTRA_CARDS = load_extra_cards()
+EXTRA_ELEMENTS = {"AIR": 1, "EARTH": 2, "FIRE": 4, "LIFE": 8, "MAGIC": 16, "TECH": 32, "UNDEAD": 64, "WATER": 128}
 
 
 def with_extra_cards(text):
-    """Ajoute les cartes en plus au texte des définitions : même élément, mêmes cartes réservées que le personnage copié."""
+    """Ajoute les cartes en plus au texte des définitions : élément et cartes réservées du personnage copié, sauf indication contraire."""
     for def_id, card in list(EXTRA_CARDS.items()):
         copy = card["copy"]
         line = re.search(r"[^\n]*BATTLECAST_CHARDEF \| " + copy + r" \|[^\n]*\n", text)
@@ -171,8 +172,12 @@ def with_extra_cards(text):
             del EXTRA_CARDS[def_id]
             continue
         new = re.sub(r'"characterlockey":"[^"]*"', '"characterlockey":"' + card["key"] + '"', line.group(0).replace(copy, def_id))
+        element = EXTRA_ELEMENTS.get(card.get("element", "").upper())
+        if element:
+            new = re.sub(r'"element":\d+', '"element":%d' % element, new)
         text = text[:line.end()] + new + text[line.end():]
-        text = re.sub(r'("LimitedToCharacter":\[[^\]]*"' + copy + '")', r'\1,"' + def_id + '"', text)
+        if card.get("cards") != "none":
+            text = re.sub(r'("LimitedToCharacter":\[[^\]]*"' + copy + '")', r'\1,"' + def_id + '"', text)
     return text
 
 # ============================================================
@@ -6433,6 +6438,8 @@ class BattlecastHandler(BaseHTTPRequestHandler):
             print("[LOCALIZATION] sending", len(localization), "strings")
             for card in EXTRA_CARDS.values():
                 localization[card["key"]] = card.get("name", "").upper() or card["key"]
+                if card.get("ability"):
+                    localization[card["key"] + "_ability"] = card["ability"]
             # Ce bouton ouvre maintenant la page de la clé (voir CLÉ VUFORIA).
             localization["mainmenu_privacy_policy_button_text"] = "VUFORIA KEY"
             localization["mainmenu_terms_of_service_button_text"] = "MORE OPTIONS"

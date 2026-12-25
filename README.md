@@ -94,6 +94,19 @@ The game looks in its `mods` folder first (`Android/data/com.activision.skylande
   prefab=SnapShotRH
   ```
 
+  You can also add any of these lines:
+
+  | Line | What it does |
+  |---|---|
+  | `element=UNDEAD` | Another element (AIR, EARTH, FIRE, LIFE, MAGIC, TECH, UNDEAD, WATER) |
+  | `health=290` | Its health |
+  | `attack=50,50,90` | Its power at each of the three stages |
+  | `attacks=` + a character ID | It uses the two attacks of that character |
+  | `ability=Spectral Lightning` | Another name for its ability |
+  | `sounds=hex` | Another sound bank |
+  | `cards=none` | It does not get the cards that only the copied character can play |
+  | `picture=cynder` | Its own pictures, next to the text file: `cynder.png` (card), `cynder_avatar.png` (battle), `cynder_deck.png` (decks) |
+
   `copy` is the ID of the character in `battlecast-definitions.txt`, `id` is any new one, and `prefab` is the name of the model in the copied character's file. Do not use an extra card against a friend who does not have it.
 
 ## Other way: BlueStacks with the server on the PC

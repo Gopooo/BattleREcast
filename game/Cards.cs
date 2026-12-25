@@ -1,22 +1,36 @@
 // Cartes en plus : un fichier texte par carte dans le dossier "mods/cards" du jeu. Chaque carte est la copie d'un personnage du
 // jeu, avec son propre nom et son propre modele. Le serveur lit les memes fichiers.
 //   copy=<identifiant du personnage copie>   id=<nouvel identifiant>   key=<cle du nom>   name=<nom>   prefab=<modele>
+// Facultatif :
+//   element=UNDEAD   health=290   attack=50 ou 50,50,90 (un nombre par palier)   sounds=<banque de sons>
+//   attacks=<identifiant du personnage qui prete ses attaques>   ability=<nom du pouvoir>
+//   cards=none (sans les cartes reservees du personnage copie)
+//   picture=<image> : <image>.png pour la carte, <image>_avatar.png en combat, <image>_deck.png dans les decks
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using BattleMode;
 using UnityEngine;
 
 public static class LocalCards
 {
+    static Dictionary<string, string> copied;                           // image -> nom du portrait copie
+    static Dictionary<string, Texture2D> pictures;
+    static Dictionary<string, Material> materials;
+
+    static string Folder { get { return Path.Combine(Application.persistentDataPath, "mods/cards"); } }
+
     // Appele quand toutes les fiches du jeu sont lues.
     public static void Load(Dictionary<string, DefinitionBase> all)
     {
+        copied = new Dictionary<string, string>();
+        pictures = new Dictionary<string, Texture2D>();
+        materials = new Dictionary<string, Material>();
         try
         {
-            string folder = Path.Combine(Application.persistentDataPath, "mods/cards");
-            if (!Directory.Exists(folder)) return;
-            string[] files = Directory.GetFiles(folder, "*.txt");
+            if (!Directory.Exists(Folder)) return;
+            string[] files = Directory.GetFiles(Folder, "*.txt");
             for (int i = 0; i < files.Length; i++)
             {
                 try { Add(all, File.ReadAllText(files[i])); }
@@ -33,24 +47,126 @@ public static class LocalCards
         return "";
     }
 
+    static object Clone(object from)
+    {
+        return typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(from, null);
+    }
+
+    // "50" ou "50,50,90" -> trois nombres
+    static int[] Numbers(string text)
+    {
+        string[] part = text.Split(',');
+        int[] n = new int[3];
+        for (int i = 0; i < 3; i++) n[i] = int.Parse(part[i < part.Length ? i : part.Length - 1].Trim());
+        return n;
+    }
+
+    // Copie d'une attaque, reservee a la nouvelle carte. Son identifiant est celui de la carte, avec un autre dernier chiffre.
+    static string Attack(Dictionary<string, DefinitionBase> all, string attack, string id, char mark, string name)
+    {
+        CardDefinition card = (CardDefinition)Clone(all[attack]);
+        string mine = id.Substring(0, 35) + (id[35] == mark ? 'f' : mark);
+        card.Id = mine;
+        card.LimitedToCharacter = new List<string>();
+        card.LimitedToCharacter.Add(id);
+        if (name.Length > 0) card.CardName = name;
+        all.Add(mine, card);
+        return mine;
+    }
+
     static void Add(Dictionary<string, DefinitionBase> all, string text)
     {
         string copy = Value(text, "copy"), id = Value(text, "id"), key = Value(text, "key"), prefab = Value(text, "prefab");
         if (id.Length != 36 || key.Length == 0 || all.ContainsKey(id) || !all.ContainsKey(copy)) return;
         CharacterDefinition from = all[copy] as CharacterDefinition;
         if (from == null) return;
-        MethodInfo clone = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic);
-        CharacterDefinition card = (CharacterDefinition)clone.Invoke(from, null);
+        CharacterDefinition card = (CharacterDefinition)Clone(from);
         card.Id = id;
         card.characterlockey = key;
         if (prefab.Length > 0) card.PrefabName = prefab;
-        // Ses attaques et ses cartes reservees marchent aussi pour la copie.
+
+        string v = Value(text, "element");
+        if (v.Length > 0) card.element = (Elements)Enum.Parse(typeof(Elements), v.ToUpper());
+        v = Value(text, "health");
+        if (v.Length > 0) card.base_max_hp = new List<int>(Numbers(v));
+        v = Value(text, "attack");
+        if (v.Length > 0)
+        {
+            int[] n = Numbers(v);
+            for (int i = 0; i < 3; i++) n[i] = -Math.Abs(n[i]);         // negatif dans les fiches du jeu
+            card.attackValue = n;
+        }
+        v = Value(text, "sounds");
+        if (v.Length > 0) card.SoundBank = v;
+
+        string lender = Value(text, "attacks");
+        bool own = lender.Length > 0 && all.ContainsKey(lender) && all[lender] is CharacterDefinition;
+        if (own)
+        {
+            CharacterDefinition other = (CharacterDefinition)all[lender];
+            card.basic_attack_card_id = Attack(all, other.basic_attack_card_id, id, 'a', "");
+            card.special_ability_card_id = Attack(all, other.special_ability_card_id, id, 'b', Value(text, "ability").Length > 0 ? key + "_ability" : "");
+        }
+        // Les cartes reservees du personnage copie marchent aussi pour la nouvelle, et ses attaques si elle n'en a pas d'autres.
+        bool cards = Value(text, "cards") != "none";
         List<DefinitionBase> list = new List<DefinitionBase>(all.Values);
         for (int i = 0; i < list.Count; i++)
         {
             CardDefinition c = list[i] as CardDefinition;
-            if (c != null && c.LimitedToCharacter != null && c.LimitedToCharacter.Contains(copy)) c.LimitedToCharacter.Add(id);
+            if (c == null || c.LimitedToCharacter == null || !c.LimitedToCharacter.Contains(copy) || c.LimitedToCharacter.Contains(id)) continue;
+            bool attack = c.Id == from.basic_attack_card_id || c.Id == from.special_ability_card_id;
+            if (attack ? !own : cards) c.LimitedToCharacter.Add(id);
+        }
+
+        v = Value(text, "picture");
+        if (v.Length > 0 && File.Exists(Path.Combine(Folder, v + ".png")) && !copied.ContainsKey(v))
+        {
+            copied.Add(v, from.foldername);
+            card.characterPortraitMaterialNames = new List<string>();
+            card.characterPortraitMaterialNames.Add(v);
         }
         all.Add(id, card);
+    }
+
+    // Dossier des portraits d'un personnage : le nom de son image pour une carte en plus.
+    public static string Face(CharacterDefinition d)
+    {
+        List<string> names = d.characterPortraitMaterialNames;
+        return copied != null && names != null && names.Count > 0 && copied.ContainsKey(names[0]) ? names[0] : d.foldername;
+    }
+
+    // Demande de portrait : l'image de la carte si c'en est une, sinon null et le jeu charge le sien.
+    public static UnityEngine.Object Picture(string bundle, string path, Type type)
+    {
+        if (copied == null || copied.Count == 0 || path == null) return null;
+        string name = Path.GetFileNameWithoutExtension(path), found = null;
+        foreach (string face in copied.Keys) if (name == face || name.EndsWith("_" + face)) found = face;
+        if (found == null) return null;
+        bool deck = name.StartsWith("DeckBuilderPortrait_"), avatar = name.StartsWith("skylander_");
+        Texture2D image = Image(found, deck ? "_deck" : avatar ? "_avatar" : "");
+        if (type != typeof(Material)) return type.IsAssignableFrom(typeof(Texture2D)) ? image : null;
+        if (!deck || image == null) return null;                        // la carte se debrouille avec l'image seule
+        Material material;
+        if (materials.TryGetValue(found, out material) && material != null) return material;
+        Material model = Global.GameApplication.GAAssetBundleManager.LoadAsset<Material>(bundle, path.Replace(found, copied[found]));
+        if (model == null) return null;
+        material = new Material(model);
+        material.mainTexture = image;
+        materials[found] = material;
+        return material;
+    }
+
+    static Texture2D Image(string face, string kind)
+    {
+        Texture2D image;
+        if (pictures.TryGetValue(face + kind, out image) && image != null) return image;
+        string file = Path.Combine(Folder, face + kind + ".png");
+        if (!File.Exists(file)) return kind.Length > 0 ? Image(face, "") : null;
+        image = new Texture2D(2, 2, TextureFormat.ARGB32, true);
+        image.LoadImage(File.ReadAllBytes(file));
+        image.wrapMode = TextureWrapMode.Clamp;
+        image.name = face + kind;
+        pictures[face + kind] = image;
+        return image;
     }
 }
