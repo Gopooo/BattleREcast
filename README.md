@@ -6,6 +6,8 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 
 *Version française plus bas.*
 
+<img src="images/main-menu.jpg" width="100%" alt="Main menu of the game">
+
 ## What works
 
 - Story mode, versus against the computer, collection, decks, packs, daily spin, quests, featured cards, shop
@@ -17,6 +19,16 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 - Up to 240 fps, set in the game
 - Card scanning, with your own free Vuforia key
 - Automatic backups of your save
+
+## Screenshots
+
+<img src="images/story.jpg" width="49%" alt="Story mode: the map of the realms"> <img src="images/free-play.jpg" width="49%" alt="Free Play in the choice of the game mode">
+<img src="images/collection.jpg" width="49%" alt="Collection of cards, with unlock all"> <img src="images/shop.jpg" width="49%" alt="Shop: featured cards">
+<img src="images/quests.jpg" width="49%" alt="Daily quests"> <img src="images/challenge.jpg" width="49%" alt="Challenge sent to a friend">
+<img src="images/settings.jpg" width="49%" alt="Settings window with MAX FPS: 240"> <img src="images/free-cam.jpg" width="49%" alt="Free camera above the Air stage">
+<img src="images/debug-menu.jpg" width="49%" alt="The developers' debug menu during a battle"> <img src="images/debug-effects.jpg" width="49%" alt="DEBUG CHEATS: the effects viewer">
+
+Taken in BlueStacks 5, most of them with the HD graphics from the iPad version. Names such as `friend_challenge_timer` are texts that have not been found yet.
 
 ## Install (Android phone or BlueStacks 5)
 
@@ -43,6 +55,10 @@ If you would rather not run an .exe, or are not on Windows: put the APK and the 
 ### HD graphics from the iPad version (optional)
 
 The Android version has smaller pictures and simplified battle stages, and the model of the real Kaos is missing from it: his hologram stays at the end of the last mission. The iPad version has all of this.
+
+<img src="images/comparison.jpg" width="100%" alt="The same battle with the Android graphics and with the iPad graphics">
+
+<img src="images/kaos.jpg" width="100%" alt="The real Kaos in a battle">
 
 If you have your own copy of the **iPad version 1.4.3673** (`.ipa` file), choose it in the third box of `BattlecastBuilder.exe`. The builder converts its graphics for Android on your PC:
 
@@ -150,6 +166,7 @@ To fill in missing texts, open `http://localhost:8000/editor` on the PC.
 | `battlecast-1.4.1187.patch` | Only the differences. Useless without the original game |
 | `battlecast-definitions.txt` | Identifiers and statistics of cards and characters |
 | `localization.json` | Recovered texts |
+| `images/` | Screenshots of this page |
 | `game/` | Source code (C#) of what is added inside the game: Free Play, free camera, cheats, iPad graphics |
 
 The server's messages are in French for now.
@@ -177,6 +194,6 @@ Il existe aussi une version BlueStacks avec le serveur sur le PC : voir plus hau
 
 ## Licence
 
-The code of this project is under the [MIT licence](LICENSE). This does not cover the game, its names, its texts and its data, nor the programs listed in [CREDITS.md](CREDITS.md), which keep their own licences.
+The code of this project is under the [MIT licence](LICENSE). This does not cover the game, its names, its texts, its data and its pictures (screenshots included), nor the programs listed in [CREDITS.md](CREDITS.md), which keep their own licences.
 
-Unofficial fan project, not affiliated with or endorsed by Activision. Skylanders and Skylanders Battlecast are trademarks of Activision Publishing, Inc. The game, its names and its texts belong to their owners.
+Unofficial fan project, not affiliated with or endorsed by Activision. Skylanders and Skylanders Battlecast are trademarks of Activision Publishing, Inc. The game, its names, its texts and its pictures belong to their owners.
