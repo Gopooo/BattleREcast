@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Battlecast Builder")]
 [assembly: AssemblyProduct("Battlecast Builder")]
 [assembly: AssemblyDescription("Builds a playable Skylanders Battlecast 1.4.1187 from your own copy of the game")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.6.1", FrameworkDisplayName = ".NET Framework 4.6.1")]
 
 namespace BattlecastBuilder
@@ -355,12 +355,12 @@ namespace BattlecastBuilder
                 catch (UnauthorizedAccessException e) { trouble = e.Message; }
                 catch (IOException e) { trouble = e.Message; }
                 catch (Exception e) { trouble = "Unexpected problem: " + e; }
-                string report = builder.Report;
-                BeginInvoke((Action)delegate { End(target, trouble, stopped, report); });
+                string report = builder.Report; bool relief = builder.Relief;
+                BeginInvoke((Action)delegate { End(target, trouble, stopped, report, relief); });
             }) { IsBackground = true }.Start();
         }
 
-        void End(string target, string trouble, bool stopped, string report)
+        void End(string target, string trouble, bool stopped, string report, bool relief)
         {
             running = null;
             if (stopped) { bar.Value = 0; Say("Stopped. Nothing was changed.", Look.Soft); }
@@ -368,8 +368,9 @@ namespace BattlecastBuilder
             else
             {
                 finished = target; bar.Value = 1; folder.Visible = true;
-                Say(string.Format("Done: {0} ({1} MB). {2}", Path.GetFileName(target), (new FileInfo(target).Length + 500000) / 1000000,
-                    report != "" ? report : pc.Checked ? "Install it in BlueStacks." : "Copy it to the phone and open it to install."), Look.Green);
+                Say(string.Format("Done: {0} ({1} MB). {2}{3}", Path.GetFileName(target), (new FileInfo(target).Length + 500000) / 1000000,
+                    report != "" ? report : pc.Checked ? "Install it in BlueStacks." : "Copy it to the phone and open it to install.",
+                    relief ? " Missing relief of some characters repaired." : ""), Look.Green);
             }
             Refresh2();
             if (closeAfter) Close();
