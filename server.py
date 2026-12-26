@@ -44,7 +44,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 SAVE_FILE = os.path.join(BASE_DIR, "save.json")
 OPTIONS_FILE = os.path.join(BASE_DIR, "options.json")
-SERVER_VERSION = "1.7.1"
+SERVER_VERSION = "1.7.2"
 
 
 def load_options():
@@ -6440,6 +6440,8 @@ class BattlecastHandler(BaseHTTPRequestHandler):
                 localization[card["key"]] = card.get("name", "").upper() or card["key"]
                 if card.get("ability"):
                     localization[card["key"] + "_ability"] = card["ability"]
+                if card.get("abilitytext"):
+                    localization[card["key"] + "_ability_text"] = card["abilitytext"]
             # Ce bouton ouvre maintenant la page de la clé (voir CLÉ VUFORIA).
             localization["mainmenu_privacy_policy_button_text"] = "VUFORIA KEY"
             localization["mainmenu_terms_of_service_button_text"] = "MORE OPTIONS"

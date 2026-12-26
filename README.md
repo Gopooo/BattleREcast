@@ -103,6 +103,8 @@ The game looks in its `mods` folder first (`Android/data/com.activision.skylande
   | `attack=50,50,90` | Its power at each of the three stages |
   | `attacks=` + a character ID | It uses the two attacks of that character |
   | `ability=Spectral Lightning` | Another name for its ability |
+  | `abilitytext=...` | Another description for its ability |
+  | `basic=mycard_basic.json` and `special=mycard_special.json` | Its own basic attack and its own ability, written like the card files of the game: target, cost, animations, effects, damage |
   | `sounds=hex` | Another sound bank |
   | `cards=none` | It does not get the cards that only the copied character can play |
   | `picture=cynder` | Its own pictures, next to the text file: `cynder.png` (card), `cynder_avatar.png` (battle), `cynder_deck.png` (decks) |

@@ -4,6 +4,8 @@
 // Facultatif :
 //   element=UNDEAD   health=290   attack=50 ou 50,50,90 (un nombre par palier)   sounds=<banque de sons>
 //   attacks=<identifiant du personnage qui prete ses attaques>   ability=<nom du pouvoir>
+//   basic=<fichier>.json   special=<fichier>.json : attaque de base et pouvoir ecrits a part, comme les fiches de cartes du jeu
+//   abilitytext=<description du pouvoir>
 //   cards=none (sans les cartes reservees du personnage copie)
 //   picture=<image> : <image>.png pour la carte, <image>_avatar.png en combat, <image>_deck.png dans les decks
 using System;
@@ -11,6 +13,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using BattleMode;
+using Newtonsoft.Json;
 using UnityEngine;
 
 public static class LocalCards
@@ -61,15 +64,22 @@ public static class LocalCards
         return n;
     }
 
-    // Copie d'une attaque, reservee a la nouvelle carte. Son identifiant est celui de la carte, avec un autre dernier chiffre.
-    static string Attack(Dictionary<string, DefinitionBase> all, string attack, string id, char mark, string name)
+    // Attaque reservee a la nouvelle carte : copie d'une attaque du jeu, ou fiche ecrite dans un fichier a cote de la carte.
+    // Son identifiant est celui de la carte, avec un autre dernier chiffre.
+    static string Attack(Dictionary<string, DefinitionBase> all, string attack, string id, char mark, string file)
     {
-        CardDefinition card = (CardDefinition)Clone(all[attack]);
+        CardDefinition model = (CardDefinition)all[attack], card = null;
+        if (file.Length > 0)
+        {
+            try { card = (CardDefinition)JsonConvert.DeserializeObject(File.ReadAllText(Path.Combine(Folder, file)), typeof(CardDefinition)); }
+            catch (Exception e) { Debug.LogException(e); }              // fiche abimee : l'attaque du jeu reste
+            if (card != null && (card.OnDropCardJson == null || card.CardType != model.CardType)) card = null;
+        }
+        if (card == null) card = (CardDefinition)Clone(model);
         string mine = id.Substring(0, 35) + (id[35] == mark ? 'f' : mark);
         card.Id = mine;
         card.LimitedToCharacter = new List<string>();
         card.LimitedToCharacter.Add(id);
-        if (name.Length > 0) card.CardName = name;
         all.Add(mine, card);
         return mine;
     }
@@ -99,13 +109,17 @@ public static class LocalCards
         v = Value(text, "sounds");
         if (v.Length > 0) card.SoundBank = v;
 
-        string lender = Value(text, "attacks");
-        bool own = lender.Length > 0 && all.ContainsKey(lender) && all[lender] is CharacterDefinition;
+        string lender = Value(text, "attacks"), basic = Value(text, "basic"), special = Value(text, "special");
+        bool lent = lender.Length > 0 && all.ContainsKey(lender) && all[lender] is CharacterDefinition;
+        bool own = lent || basic.Length > 0 || special.Length > 0;
         if (own)
         {
-            CharacterDefinition other = (CharacterDefinition)all[lender];
-            card.basic_attack_card_id = Attack(all, other.basic_attack_card_id, id, 'a', "");
-            card.special_ability_card_id = Attack(all, other.special_ability_card_id, id, 'b', Value(text, "ability").Length > 0 ? key + "_ability" : "");
+            CharacterDefinition other = lent ? (CharacterDefinition)all[lender] : from;
+            card.basic_attack_card_id = Attack(all, other.basic_attack_card_id, id, 'a', basic);
+            card.special_ability_card_id = Attack(all, other.special_ability_card_id, id, 'b', special);
+            CardDefinition power = (CardDefinition)all[card.special_ability_card_id];
+            if (Value(text, "ability").Length > 0) power.CardName = key + "_ability";
+            if (Value(text, "abilitytext").Length > 0) power.CardDescription = key + "_ability_text";
         }
         // Les cartes reservees du personnage copie marchent aussi pour la nouvelle, et ses attaques si elle n'en a pas d'autres.
         bool cards = Value(text, "cards") != "none";
