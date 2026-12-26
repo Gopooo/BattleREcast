@@ -1,6 +1,7 @@
 // Sons et effets mis par le joueur, appeles depuis les attaques des cartes en plus (fichiers .json) :
 //   PlaySFX   "Name": "mods/cynder/cri"                 -> mods/sounds/cynder/cri.wav (16 bits)
 //   SpawnVFX  "VfxName": "mods/flashwing/cynder_ghost"  -> prefab cynder_ghost dans le fichier du personnage flashwing
+//             (nom en "arrow_" : projectile tourne vers sa cible)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -80,5 +81,15 @@ public static class LocalMods
             a.VFXPrefab = Global.GameApplication.GAAssetBundleManager.LoadAsset<GameObject>("battlemode/characters/" + name.Substring(0, cut), name.Substring(cut + 1));
         }
         catch (Exception e) { Debug.LogException(e); }
+    }
+
+    // Debut de VFXController.Update. Le jeu deplace un projectile sans le tourner : un prefab dont le nom commence par "arrow_"
+    // garde sa pointe (axe Z) vers la cible, et disparait en arrivant.
+    public static void Arrow(VFXController c)
+    {
+        if (c == null || !c.gameObject.name.StartsWith("arrow_") || c.m_destination_xform == null) return;
+        Vector3 way = c.m_destination_xform.position + c.m_end_offset - c.transform.position;
+        if (c.m_elapsed_time >= c.m_duration) UnityEngine.Object.Destroy(c.gameObject);
+        else if (way.sqrMagnitude > 0.0001f) c.transform.rotation = Quaternion.LookRotation(way);
     }
 }
