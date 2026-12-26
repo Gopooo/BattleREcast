@@ -107,7 +107,7 @@ The game looks in its `mods` folder first (`Android/data/com.activision.skylande
   | `basic=mycard_basic.json` and `special=mycard_special.json` | Its own basic attack and its own ability, written like the card files of the game: target, cost, animations, effects, damage |
   | `sounds=hex` | Another sound bank |
   | `cards=none` | It does not get the cards that only the copied character can play |
-  | `picture=cynder` | Its own pictures, next to the text file: `cynder.png` (card), `cynder_avatar.png` (battle), `cynder_deck.png` (decks) |
+  | `picture=cynder` | Its own pictures, next to the text file: `cynder.png` (card), `cynder_avatar.png` (battle), `cynder_deck.png` (decks), `cynder_power.png` (ability card) |
 
   In these attack files, a sound named `mods/mycard/shout` plays your own `mods/sounds/mycard/shout.wav` (16-bit WAV), and an effect named `mods/flashwing/myeffect` is the prefab `myeffect` in that character's file.
 

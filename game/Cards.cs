@@ -7,7 +7,8 @@
 //   basic=<fichier>.json   special=<fichier>.json : attaque de base et pouvoir ecrits a part, comme les fiches de cartes du jeu
 //   abilitytext=<description du pouvoir>
 //   cards=none (sans les cartes reservees du personnage copie)
-//   picture=<image> : <image>.png pour la carte, <image>_avatar.png en combat, <image>_deck.png dans les decks
+//   picture=<image> : <image>.png pour la carte, <image>_avatar.png en combat, <image>_deck.png dans les decks,
+//                     <image>_power.png pour la carte du pouvoir (sinon <image>.png)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -154,10 +155,12 @@ public static class LocalCards
     {
         if (copied == null || copied.Count == 0 || path == null) return null;
         string name = Path.GetFileNameWithoutExtension(path), found = null;
+        bool power = path.Contains("SpecialAbilities/");
+        if (power && name.EndsWith("_SA")) name = name.Substring(0, name.Length - 3);     // suffixe du jeu pour l'image d'un pouvoir
         foreach (string face in copied.Keys) if (name == face || name.EndsWith("_" + face)) found = face;
         if (found == null) return null;
         bool deck = name.StartsWith("DeckBuilderPortrait_"), avatar = name.StartsWith("skylander_");
-        Texture2D image = Image(found, deck ? "_deck" : avatar ? "_avatar" : "");
+        Texture2D image = Image(found, deck ? "_deck" : avatar ? "_avatar" : power ? "_power" : "");
         if (type != typeof(Material)) return type.IsAssignableFrom(typeof(Texture2D)) ? image : null;
         if (!deck || image == null) return null;                        // la carte se debrouille avec l'image seule
         Material material;
