@@ -1,14 +1,14 @@
 1 ICON "icon.ico"
 1 24 "app.manifest"
 1 VERSIONINFO
-FILEVERSION 1,7,6,0
-PRODUCTVERSION 1,7,6,0
+FILEVERSION 1,7,7,0
+PRODUCTVERSION 1,7,7,0
 BEGIN
   BLOCK "StringFileInfo" BEGIN BLOCK "040904B0" BEGIN
     VALUE "FileDescription", "Battlecast Builder"
     VALUE "ProductName", "Battlecast Builder"
-    VALUE "FileVersion", "1.7.6.0"
-    VALUE "ProductVersion", "1.7.6.0"
+    VALUE "FileVersion", "1.7.7.0"
+    VALUE "ProductVersion", "1.7.7.0"
     VALUE "OriginalFilename", "BattlecastBuilder.exe"
     VALUE "LegalCopyright", "Unofficial fan project. No game file inside."
   END END

@@ -1,7 +1,7 @@
 // Sons et effets mis par le joueur, appeles depuis les attaques des cartes en plus (fichiers .json) :
 //   PlaySFX   "Name": "mods/cynder/cri"                 -> mods/sounds/cynder/cri.wav (16 bits)
 //   SpawnVFX  "VfxName": "mods/flashwing/cynder_ghost"  -> prefab cynder_ghost dans le fichier du personnage flashwing
-//             (nom en "arrow_" : projectile tourne vers sa cible)
+//             (noms en "arrow_", "beam_", "timed_" : voir Arrow ; animation : AnimationClip <nom>_anim dans le meme fichier)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -117,18 +117,46 @@ public static class LocalMods
         {
             string name = path.Substring(i + 6).Replace(".prefab", "");
             int cut = name.IndexOf('/');
-            a.VFXPrefab = Global.GameApplication.GAAssetBundleManager.LoadAsset<GameObject>("battlemode/characters/" + name.Substring(0, cut), name.Substring(cut + 1));
+            string file = "battlemode/characters/" + name.Substring(0, cut);
+            name = name.Substring(cut + 1);
+            GameObject effect = Global.GameApplication.GAAssetBundleManager.LoadAsset<GameObject>(file, name);
+            a.VFXPrefab = effect;
+            // animation de l'effet, si le fichier en a une : <nom>_anim
+            if (effect == null || effect.GetComponent<Animation>() != null) return;
+            AnimationClip clip = Global.GameApplication.GAAssetBundleManager.LoadAsset<AnimationClip>(file, name + "_anim");
+            if (clip == null) return;
+            Animation player = effect.AddComponent<Animation>();
+            player.AddClip(clip, clip.name);
+            player.clip = clip;
+            player.playAutomatically = true;
         }
         catch (Exception e) { Debug.LogException(e); }
     }
 
-    // Debut de VFXController.Update. Le jeu deplace un projectile sans le tourner : un prefab dont le nom commence par "arrow_"
-    // garde sa pointe (axe Z) vers la cible, et disparait en arrivant.
+    // Debut de VFXController.Update, pour les effets du joueur. D'apres le debut du nom du prefab :
+    //   arrow_ : projectile qui garde sa pointe (axe Z) vers la cible (le jeu deplace un projectile sans le tourner)
+    //   beam_  : rayon tendu du lanceur a la cible (longueur : axe Z, de 0 a 1), avec la trajectoire "Spot"
+    //   timed_ : reste en place le temps demande, avec la trajectoire "Spot"
+    // Les trois disparaissent a la fin de leur duree.
     public static void Arrow(VFXController c)
     {
-        if (c == null || !c.gameObject.name.StartsWith("arrow_") || c.m_destination_xform == null) return;
+        if (c == null) return;
+        string name = c.gameObject.name;
+        bool arrow = name.StartsWith("arrow_"), beam = name.StartsWith("beam_");
+        if (!arrow && !beam && !name.StartsWith("timed_")) return;
+        if (c.m_elapsed_time >= c.m_duration) { UnityEngine.Object.Destroy(c.gameObject); return; }
+        if (beam)
+        {
+            Vector3 line = c.m_target_pos - c.m_start_pos;
+            if (line.sqrMagnitude < 0.0001f) return;
+            c.transform.position = c.m_start_pos;
+            c.transform.rotation = Quaternion.LookRotation(line);
+            Vector3 size = c.transform.localScale;
+            size.z = line.magnitude;
+            c.transform.localScale = size;
+        }
+        if (!arrow || c.m_destination_xform == null) return;
         Vector3 way = c.m_destination_xform.position + c.m_end_offset - c.transform.position;
-        if (c.m_elapsed_time >= c.m_duration) UnityEngine.Object.Destroy(c.gameObject);
-        else if (way.sqrMagnitude > 0.0001f) c.transform.rotation = Quaternion.LookRotation(way);
+        if (way.sqrMagnitude > 0.0001f) c.transform.rotation = Quaternion.LookRotation(way);
     }
 }

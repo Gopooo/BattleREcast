@@ -7,6 +7,7 @@
 //   basic=<fichier>.json   special=<fichier>.json : attaque de base et pouvoir ecrits a part, comme les fiches de cartes du jeu
 //   abilitytext=<description du pouvoir>
 //   cards=none (sans les cartes reservees du personnage copie)
+//   cards=<fichier>.json,<fichier>.json : ses propres cartes reservees, a la place de celles du personnage copie
 //   voice=<dossier> : ses propres sons, mods/sounds/<dossier>/<evenement>.wav (Character_Hit, SwapIn, OnRankUp, OnKnockedOut...)
 //   picture=<image> : <image>.png pour la carte, <image>_avatar.png en combat, <image>_deck.png dans les decks,
 //                     <image>_power.png pour la carte du pouvoir (sinon <image>.png)
@@ -86,6 +87,22 @@ public static class LocalCards
         return mine;
     }
 
+    // Carte de deck reservee au nouveau personnage. Son identifiant est celui du personnage, avec c1, c2... a la fin.
+    static CardDefinition Card(string file, string owner, string key, string face, int number)
+    {
+        CardDefinition card = (CardDefinition)JsonConvert.DeserializeObject(File.ReadAllText(Path.Combine(Folder, file)), typeof(CardDefinition));
+        card.Id = owner.Substring(0, 34) + "c" + number;
+        card.LimitedToCharacter = new List<string>();
+        card.LimitedToCharacter.Add(owner);
+        card.CardName = key + "_card" + number;
+        card.CardDescription = key + "_card" + number + "_text";
+        card.PortraitMaterialOrTexturePaths = new List<string>();
+        card.PortraitMaterialOrTexturePaths.Add(face + "_card" + number);   // <image>_card1.png, sinon l'image d'attente du jeu
+        card.IsCollectable = true;
+        card.SetId = 1;
+        return card;
+    }
+
     static void Add(Dictionary<string, DefinitionBase> all, string text)
     {
         string copy = Value(text, "copy"), id = Value(text, "id"), key = Value(text, "key"), prefab = Value(text, "prefab");
@@ -142,7 +159,15 @@ public static class LocalCards
             if (Value(text, "abilitytext").Length > 0) power.CardDescription = key + "_ability_text";
         }
         // Les cartes reservees du personnage copie marchent aussi pour la nouvelle, et ses attaques si elle n'en a pas d'autres.
-        bool cards = Value(text, "cards") != "none";
+        string deck = Value(text, "cards");
+        bool cards = deck.Length == 0;
+        string face = Value(text, "picture");
+        string[] files = cards || deck == "none" ? new string[0] : deck.Split(',');
+        for (int i = 0; i < files.Length && i < 9; i++)
+        {
+            try { all.Add(id.Substring(0, 34) + "c" + (i + 1), Card(files[i].Trim(), id, key, face, i + 1)); }
+            catch (Exception e) { Debug.LogException(e); }              // une carte abimee n'empeche pas les autres
+        }
         List<DefinitionBase> list = new List<DefinitionBase>(all.Values);
         for (int i = 0; i < list.Count; i++)
         {
@@ -176,6 +201,11 @@ public static class LocalCards
         string name = Path.GetFileNameWithoutExtension(path), found = null;
         bool power = path.Contains("SpecialAbilities/");
         if (power && name.EndsWith("_SA")) name = name.Substring(0, name.Length - 3);     // suffixe du jeu pour l'image d'un pouvoir
+        foreach (string face in copied.Keys) if (name.StartsWith(face + "_card"))
+        {
+            if (type == typeof(Material) || !type.IsAssignableFrom(typeof(Texture2D)) || !File.Exists(Path.Combine(Folder, name + ".png"))) return null;
+            return Image(face, name.Substring(face.Length));
+        }
         foreach (string face in copied.Keys) if (name == face || name.EndsWith("_" + face)) found = face;
         if (found == null) return null;
         bool deck = name.StartsWith("DeckBuilderPortrait_"), avatar = name.StartsWith("skylander_");

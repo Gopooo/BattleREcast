@@ -44,7 +44,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 SAVE_FILE = os.path.join(BASE_DIR, "save.json")
 OPTIONS_FILE = os.path.join(BASE_DIR, "options.json")
-SERVER_VERSION = "1.7.6"
+SERVER_VERSION = "1.7.7"
 
 
 def load_options():
@@ -135,6 +135,19 @@ def extra_card_folders():
     return folders
 
 
+def load_deck_cards(folder, card):
+    """Cartes de deck réservées à une carte en plus (cards=a.json,b.json) : identifiant -> fiche. Mêmes règles que game/Cards.cs."""
+    deck = {}
+    names = card.get("cards", "")
+    for i, name in enumerate(names.split(",")[:9] if names not in ("", "none") else [], 1):
+        try:
+            with open(os.path.join(folder, name.strip()), encoding="utf-8-sig") as f:
+                deck[card["id"][:34] + "c%d" % i] = dict(json.load(f), number=i)
+        except (OSError, ValueError) as e:
+            print("Carte de deck illisible :", name, e)
+    return deck
+
+
 def load_extra_cards():
     cards = {}
     for folder in extra_card_folders():
@@ -153,12 +166,14 @@ def load_extra_cards():
             if (all(re.fullmatch(guid, card.get(k, "")) for k in ("id", "copy"))
                     and re.fullmatch(r"[a-z0-9_]+", card.get("key", ""))):
                 cards.setdefault(card["id"], card)
+                card.setdefault("deck", load_deck_cards(folder, card))
             else:
                 print("Carte en plus incomplète :", name)
     return cards
 
 
 EXTRA_CARDS = load_extra_cards()
+EXTRA_CARD_TYPES = {"OffensiveSpell": 1, "DefensiveSpell": 2, "OffensiveEquipment": 4, "DefensiveEquipment": 8, "Relic": 512}
 EXTRA_ELEMENTS = {"AIR": 1, "EARTH": 2, "FIRE": 4, "LIFE": 8, "MAGIC": 16, "TECH": 32, "UNDEAD": 64, "WATER": 128}
 
 
@@ -176,7 +191,13 @@ def with_extra_cards(text):
         if element:
             new = re.sub(r'"element":\d+', '"element":%d' % element, new)
         text = text[:line.end()] + new + text[line.end():]
-        if card.get("cards") != "none":
+        for deck_id, deck_card in card["deck"].items():
+            text += '\n09-13 00:00:00.000  0  0 I Unity   : BATTLECAST_CARDDEF | %s | %s\n' % (deck_id, json.dumps({
+                "CardType": EXTRA_CARD_TYPES.get(deck_card.get("CardType"), 1), "GemCost": int(deck_card.get("GemCost", 0)),
+                "Element": EXTRA_ELEMENTS.get(str(deck_card.get("Element", "")).upper(), 0), "LimitedToCharacter": [def_id],
+                "IsEligibleForAutoPopulation": True, "IsBasic": False, "CardRarity": deck_card.get("CardRarity", "common"),
+                "IsCollectable": False, "SetId": 1}, separators=(",", ":")))      # jamais dans les packs : elle est donnée avec le personnage
+        if not card.get("cards"):
             text = re.sub(r'("LimitedToCharacter":\[[^\]]*"' + copy + '")', r'\1,"' + def_id + '"', text)
     return text
 
@@ -2983,8 +3004,13 @@ if OWNED_CHARACTERS is None:
         print("MIGRATION -> Skylanders conservés :", len(OWNED_CHARACTERS))
 
 
+def get_extra_deck_card_ids():
+    return [d for card in EXTRA_CARDS.values() for d in card["deck"] if d in ALL_CARDS]
+
+
 def build_digital_card_inventory():
-    inventory = []
+    # Cartes de deck des cartes en plus : toujours possédées
+    inventory = [make_xp_info(d, True) for d in get_extra_deck_card_ids() if d not in DIGITAL_CARDS and d not in PHYSICAL_CARDS]
 
     if LOCALIZATION_UNLOCK_ALL:
         # Vue temporaire : toutes les cartes réellement collectables sont possédées.
@@ -3123,8 +3149,9 @@ def decks_for_game():
     known = set(ALL_CHARACTERS)
     if not known:
         return DECKS
-    return [dict(d, characters=[c for c in d["characters"] if not isinstance(c, str) or c in known])
-            if isinstance(d.get("characters"), list) else d for d in DECKS]
+    known.update(ALL_CARDS)
+    return [dict(d, **{k: [c for c in d[k] if not isinstance(c, str) or c in known]
+                       for k in ("characters", "cards") if isinstance(d.get(k), list)}) for d in DECKS]
 
 
 # Vrai pendant une restauration : l'ancienne partie ne doit plus rien écrire.
@@ -3218,7 +3245,7 @@ def get_owned_card_ids():
         return list(dict.fromkeys(COLLECTABLE_CARDS + get_enemy_card_ids()))
     ids = [d for d, c in DIGITAL_CARDS.items() if int(c or 0) > 0 and d in ALL_CARDS]
     ids += [d for d, c in PHYSICAL_CARDS.items() if int(c or 0) > 0 and d in ALL_CARDS and d not in ids]
-    return ids
+    return ids + [d for d in get_extra_deck_card_ids() if d not in ids]
 
 
 def build_autofill_card_ids(selected_character_ids, size=30):
@@ -6442,6 +6469,10 @@ class BattlecastHandler(BaseHTTPRequestHandler):
                     localization[card["key"] + "_ability"] = card["ability"]
                 if card.get("abilitytext"):
                     localization[card["key"] + "_ability_text"] = card["abilitytext"]
+                for deck_card in card["deck"].values():
+                    name = "%s_card%d" % (card["key"], deck_card["number"])
+                    localization[name] = str(deck_card.get("Title", name))
+                    localization[name + "_text"] = str(deck_card.get("Text", ""))
             # Ce bouton ouvre maintenant la page de la clé (voir CLÉ VUFORIA).
             localization["mainmenu_privacy_policy_button_text"] = "VUFORIA KEY"
             localization["mainmenu_terms_of_service_button_text"] = "MORE OPTIONS"
