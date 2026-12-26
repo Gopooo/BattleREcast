@@ -109,6 +109,8 @@ The game looks in its `mods` folder first (`Android/data/com.activision.skylande
   | `cards=none` | It does not get the cards that only the copied character can play |
   | `picture=cynder` | Its own pictures, next to the text file: `cynder.png` (card), `cynder_avatar.png` (battle), `cynder_deck.png` (decks) |
 
+  In these attack files, a sound named `mods/mycard/shout` plays your own `mods/sounds/mycard/shout.wav` (16-bit WAV), and an effect named `mods/flashwing/myeffect` is the prefab `myeffect` in that character's file.
+
   `copy` is the ID of the character in `battlecast-definitions.txt`, `id` is any new one, and `prefab` is the name of the model in the copied character's file. Do not use an extra card against a friend who does not have it.
 
 ## Other way: BlueStacks with the server on the PC
