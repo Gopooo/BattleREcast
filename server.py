@@ -44,7 +44,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 SAVE_FILE = os.path.join(BASE_DIR, "save.json")
 OPTIONS_FILE = os.path.join(BASE_DIR, "options.json")
-SERVER_VERSION = "1.7.5"
+SERVER_VERSION = "1.7.6"
 
 
 def load_options():

@@ -105,7 +105,8 @@ The game looks in its `mods` folder first (`Android/data/com.activision.skylande
   | `ability=Spectral Lightning` | Another name for its ability |
   | `abilitytext=...` | Another description for its ability |
   | `basic=mycard_basic.json` and `special=mycard_special.json` | Its own basic attack and its own ability, written like the card files of the game: target, cost, animations, effects, damage |
-  | `sounds=hex` | Another sound bank |
+  | `sounds=hex` | The sounds and the voice of another character |
+  | `voice=mycard` | Its own voice, in `mods/sounds/mycard`: `Character_Hit.wav`, `SwapIn.wav`, `SwapOut.wav`, `OnRankUp.wav`, `OnKnockedOut.wav`, `TouchReaction.wav`. With `SwapIn_2.wav`, `SwapIn_3.wav`..., the game picks one at random |
   | `cards=none` | It does not get the cards that only the copied character can play |
   | `picture=cynder` | Its own pictures, next to the text file: `cynder.png` (card), `cynder_avatar.png` (battle), `cynder_deck.png` (decks), `cynder_power.png` (ability card) |
 

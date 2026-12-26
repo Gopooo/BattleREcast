@@ -7,6 +7,7 @@
 //   basic=<fichier>.json   special=<fichier>.json : attaque de base et pouvoir ecrits a part, comme les fiches de cartes du jeu
 //   abilitytext=<description du pouvoir>
 //   cards=none (sans les cartes reservees du personnage copie)
+//   voice=<dossier> : ses propres sons, mods/sounds/<dossier>/<evenement>.wav (Character_Hit, SwapIn, OnRankUp, OnKnockedOut...)
 //   picture=<image> : <image>.png pour la carte, <image>_avatar.png en combat, <image>_deck.png dans les decks,
 //                     <image>_power.png pour la carte du pouvoir (sinon <image>.png)
 using System;
@@ -108,7 +109,25 @@ public static class LocalCards
             card.attackValue = n;
         }
         v = Value(text, "sounds");
-        if (v.Length > 0) card.SoundBank = v;
+        if (v.Length > 0)
+        {
+            card.SoundBank = v;
+            // le moteur de sons choisit les bruits et la voix d'apres ce numero : celui du personnage qui prete sa banque
+            foreach (DefinitionBase d in all.Values)
+            {
+                CharacterDefinition o = d as CharacterDefinition;
+                if (o == null || o.SoundBank != v) continue;
+                card.WwiseId = o.WwiseId;
+                card.SoundBankVO = o.SoundBankVO;
+                break;
+            }
+        }
+        v = Value(text, "voice");
+        if (v.Length > 0)
+        {
+            card.SoundBankVO = "";                                      // pas la voix d'un autre
+            card.WwiseId = LocalMods.AddVoice(v, card.WwiseId);
+        }
 
         string lender = Value(text, "attacks"), basic = Value(text, "basic"), special = Value(text, "special");
         bool lent = lender.Length > 0 && all.ContainsKey(lender) && all[lender] is CharacterDefinition;

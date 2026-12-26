@@ -11,11 +11,50 @@ using UnityEngine;
 public static class LocalMods
 {
     static Dictionary<string, AudioClip> clips;
+    static List<string> voices;                                         // dossiers des voix ; numero de la premiere : 10000
+    static List<float> lenders;                                         // numero du personnage qui prete ses bruits
+    static string voice;                                                // voix du dernier personnage annonce au moteur de sons
+
+    public static float AddVoice(string folder, float lender)
+    {
+        if (voices == null) { voices = new List<string>(); lenders = new List<float>(); }
+        voices.Add(folder);
+        lenders.Add(lender);
+        return 9999f + voices.Count;
+    }
+
+    // Debut d'AudioManager.SetWwiseVariable : le jeu annonce quel personnage va faire du bruit.
+    public static float Speaker(string variable, float value)
+    {
+        if (variable != "WwisePlayerCharacter") return value;
+        voice = null;
+        int i = (int)value - 10000;
+        if (voices == null || i < 0 || i >= voices.Count) return value;
+        voice = voices[i];
+        return lenders[i];
+    }
+
+    // Son du personnage pour cet evenement, en plus de celui du jeu. Plusieurs fichiers (SwapIn, SwapIn_2, SwapIn_3) : un au hasard.
+    static void Speak(AudioManager m, string name, float volume)
+    {
+        string file = "mods/" + voice + "/" + (name.StartsWith("Play_") ? name.Substring(5) : name);
+        string start = Path.Combine(Application.persistentDataPath, "mods/sounds/" + file.Substring(5));
+        if (!File.Exists(start + ".wav")) return;
+        int n = 1;
+        while (File.Exists(start + "_" + (n + 1) + ".wav")) n++;
+        int k = UnityEngine.Random.Range(1, n + 1);
+        Sound(m, k == 1 ? file : file + "_" + k, volume);
+    }
 
     // Debut d'AudioManager.Play. Vrai : le son est a nous, le moteur de sons du jeu n'a rien a faire.
     public static bool Sound(AudioManager m, string name, float volume)
     {
-        if (name == null || !name.StartsWith("mods/")) return false;
+        if (name == null) return false;
+        if (!name.StartsWith("mods/"))
+        {
+            if (voice != null) Speak(m, name, volume);
+            return false;
+        }
         try
         {
             if (clips == null) clips = new Dictionary<string, AudioClip>();
