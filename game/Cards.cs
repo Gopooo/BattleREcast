@@ -146,6 +146,8 @@ public static class LocalCards
             card.WwiseId = LocalMods.AddVoice(v, card.WwiseId);
         }
 
+        LocalMods.Need(id, v, Value(text, "basic") + "," + Value(text, "special") + "," + Value(text, "cards"));
+
         string lender = Value(text, "attacks"), basic = Value(text, "basic"), special = Value(text, "special");
         bool lent = lender.Length > 0 && all.ContainsKey(lender) && all[lender] is CharacterDefinition;
         bool own = lent || basic.Length > 0 || special.Length > 0;

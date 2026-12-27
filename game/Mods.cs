@@ -14,6 +14,107 @@ public static class LocalMods
     static List<string> voices;                                         // dossiers des voix ; numero de la premiere : 10000
     static List<float> lenders;                                         // numero du personnage qui prete ses bruits
     static string voice;                                                // voix du dernier personnage annonce au moteur de sons
+    // Tout ce qui a deja servi reste en memoire : chercher un fichier ou un effet pendant une attaque fige l'image.
+    static Dictionary<string, int> spoken;                              // nombre de fichiers pour chaque evenement de chaque voix
+    static Dictionary<string, GameObject> effects;
+    static Dictionary<string, string[]> needs;                          // personnage -> sa voix, puis les fichiers de ses attaques
+    static AudioSource player;
+    static int level = -1;
+
+    public static void Need(string id, string voiceFolder, string files)
+    {
+        if (needs == null) needs = new Dictionary<string, string[]>();
+        needs[id] = (voiceFolder + "," + files).Split(',');
+    }
+
+    // Debut de CharacterBase.OnCharacterPrefabLoaded : le modele d'un personnage vient d'etre charge, avant le combat.
+    // Ses effets et ses sons sont charges ici plutot qu'a la premiere attaque.
+    public static void Warm(CharacterBase c)
+    {
+        try
+        {
+            string[] need;
+            CharacterDefinition d = c == null ? null : c.m_characterDefinition;
+            if (d == null || needs == null || d.Id == null || !needs.TryGetValue(d.Id, out need)) return;
+            float start = Time.realtimeSinceStartup;
+            string root = Path.Combine(Application.persistentDataPath, "mods/");
+            int n = 0;
+            for (int i = 1; i < need.Length; i++)
+            {
+                string file = root + "cards/" + need[i].Trim();
+                if (need[i].Trim().Length == 0 || !File.Exists(file)) continue;
+                string[] part = File.ReadAllText(file).Split('"');
+                for (int k = 0; k < part.Length; k++)
+                {
+                    if (!part[k].StartsWith("mods/")) continue;
+                    if (k > 1 && part[k - 2] == "VfxName") Prefab(part[k].Substring(5)); else Clip(part[k]);
+                    n++;
+                }
+            }
+            if (need[0].Length > 0 && Directory.Exists(root + "sounds/" + need[0]))
+                foreach (string file in Directory.GetFiles(root + "sounds/" + need[0], "*.wav"))
+                { Clip("mods/" + need[0] + "/" + Path.GetFileNameWithoutExtension(file)); n++; }
+            Debug.Log("MODS: " + d.Id + ", " + n + " effects and sounds ready in " + (int)((Time.realtimeSinceStartup - start) * 1000f) + " ms");
+        }
+        catch (Exception e) { Debug.LogException(e); }
+    }
+
+    // Un seul lecteur, garde d'un combat a l'autre. Les sons du jeu ne passent pas par Unity : sa camera n'a pas forcement d'oreille.
+    static AudioSource Player()
+    {
+        if (player == null)
+        {
+            GameObject o = new GameObject("Mod sounds");
+            UnityEngine.Object.DontDestroyOnLoad(o);
+            player = o.AddComponent<AudioSource>();
+            player.spatialBlend = 0f;
+            level = -1;
+        }
+        if (level != Application.loadedLevel)
+        {
+            level = Application.loadedLevel;
+            AudioListener mine = player.GetComponent<AudioListener>();
+            bool other = false;
+            foreach (AudioListener a in UnityEngine.Object.FindObjectsOfType<AudioListener>()) if (a != mine) other = true;
+            if (mine == null && !other) player.gameObject.AddComponent<AudioListener>();
+            else if (mine != null) mine.enabled = !other;
+        }
+        return player;
+    }
+
+    static AudioClip Clip(string name)
+    {
+        if (clips == null) clips = new Dictionary<string, AudioClip>();
+        AudioClip clip;
+        if (clips.TryGetValue(name, out clip) && clip != null) return clip;
+        string file = Path.Combine(Application.persistentDataPath, "mods/sounds/" + name.Substring(5) + ".wav");
+        if (!File.Exists(file)) return null;
+        clip = Wav(name, File.ReadAllBytes(file));
+        clips[name] = clip;
+        return clip;
+    }
+
+    // Effet du fichier d'un personnage : "flashwing/cynder_ghost"
+    static GameObject Prefab(string name)
+    {
+        if (effects == null) effects = new Dictionary<string, GameObject>();
+        GameObject effect;
+        if (effects.TryGetValue(name, out effect) && effect != null) return effect;
+        int cut = name.IndexOf('/');
+        string file = "battlemode/characters/" + name.Substring(0, cut), short_ = name.Substring(cut + 1);
+        effect = Global.GameApplication.GAAssetBundleManager.LoadAsset<GameObject>(file, short_);
+        if (effect == null) return null;
+        effects[name] = effect;
+        if (effect.GetComponent<Animation>() != null) return effect;
+        // animation de l'effet, si le fichier en a une : <nom>_anim
+        AnimationClip clip = Global.GameApplication.GAAssetBundleManager.LoadAsset<AnimationClip>(file, short_ + "_anim");
+        if (clip == null) return effect;
+        Animation play = effect.AddComponent<Animation>();
+        play.AddClip(clip, clip.name);
+        play.clip = clip;
+        play.playAutomatically = true;
+        return effect;
+    }
 
     public static float AddVoice(string folder, float lender)
     {
@@ -38,10 +139,15 @@ public static class LocalMods
     static void Speak(AudioManager m, string name, float volume)
     {
         string file = "mods/" + voice + "/" + (name.StartsWith("Play_") ? name.Substring(5) : name);
-        string start = Path.Combine(Application.persistentDataPath, "mods/sounds/" + file.Substring(5));
-        if (!File.Exists(start + ".wav")) return;
-        int n = 1;
-        while (File.Exists(start + "_" + (n + 1) + ".wav")) n++;
+        if (spoken == null) spoken = new Dictionary<string, int>();
+        int n;
+        if (!spoken.TryGetValue(file, out n))
+        {
+            string start = Path.Combine(Application.persistentDataPath, "mods/sounds/" + file.Substring(5));
+            if (File.Exists(start + ".wav")) { n = 1; while (File.Exists(start + "_" + (n + 1) + ".wav")) n++; }
+            spoken[file] = n;
+        }
+        if (n == 0) return;
         int k = UnityEngine.Random.Range(1, n + 1);
         Sound(m, k == 1 ? file : file + "_" + k, volume);
     }
@@ -57,23 +163,9 @@ public static class LocalMods
         }
         try
         {
-            if (clips == null) clips = new Dictionary<string, AudioClip>();
-            AudioClip clip;
-            if (!clips.TryGetValue(name, out clip) || clip == null)
-            {
-                string file = Path.Combine(Application.persistentDataPath, "mods/sounds/" + name.Substring(5) + ".wav");
-                if (!File.Exists(file)) return true;
-                clip = Wav(name, File.ReadAllBytes(file));
-                clips[name] = clip;
-            }
-            GameObject o = new GameObject("Mod sound");
-            UnityEngine.Object.DontDestroyOnLoad(o);
-            // les sons du jeu ne passent pas par Unity : sa camera n'a pas forcement d'oreille
-            if (UnityEngine.Object.FindObjectOfType(typeof(AudioListener)) == null) o.AddComponent<AudioListener>();
-            AudioSource s = o.AddComponent<AudioSource>();
-            s.spatialBlend = 0f;
-            s.PlayOneShot(clip, volume * m.m_globalVolumePercentate[AudioTypes.SFX]);
-            UnityEngine.Object.Destroy(o, clip.length + 0.5f);
+            AudioClip clip = Clip(name);
+            if (clip == null) return true;
+            Player().PlayOneShot(clip, volume * m.m_globalVolumePercentate[AudioTypes.SFX]);
         }
         catch (Exception e) { Debug.LogException(e); }
         return true;
@@ -95,10 +187,16 @@ public static class LocalMods
             }
             if (id == "data")
             {
-                float[] f = new float[Math.Min(size, b.Length - at) / 2];
-                for (int i = 0; i < f.Length; i++) f[i] = BitConverter.ToInt16(b, at + 2 * i) / 32768f;
-                AudioClip clip = AudioClip.Create(name, f.Length / channels, channels, rate, false);
-                clip.SetData(f, 0);
+                // par petits morceaux : un grand tableau par son ferait gonfler la memoire du jeu
+                int total = Math.Min(size, b.Length - at) / 2 / channels * channels, step = 32768 / channels * channels;
+                AudioClip clip = AudioClip.Create(name, total / channels, channels, rate, false);
+                float[] f = new float[step];
+                for (int done = 0; done < total; done += step)
+                {
+                    if (total - done < step) f = new float[total - done];
+                    for (int i = 0, k = at + 2 * done; i < f.Length; i++, k += 2) f[i] = (short)(b[k] | b[k + 1] << 8) / 32768f;
+                    clip.SetData(f, done / channels);
+                }
                 return clip;
             }
             at += size + (size & 1);
@@ -115,20 +213,7 @@ public static class LocalMods
         if (i < 0) return;
         try
         {
-            string name = path.Substring(i + 6).Replace(".prefab", "");
-            int cut = name.IndexOf('/');
-            string file = "battlemode/characters/" + name.Substring(0, cut);
-            name = name.Substring(cut + 1);
-            GameObject effect = Global.GameApplication.GAAssetBundleManager.LoadAsset<GameObject>(file, name);
-            a.VFXPrefab = effect;
-            // animation de l'effet, si le fichier en a une : <nom>_anim
-            if (effect == null || effect.GetComponent<Animation>() != null) return;
-            AnimationClip clip = Global.GameApplication.GAAssetBundleManager.LoadAsset<AnimationClip>(file, name + "_anim");
-            if (clip == null) return;
-            Animation player = effect.AddComponent<Animation>();
-            player.AddClip(clip, clip.name);
-            player.clip = clip;
-            player.playAutomatically = true;
+            a.VFXPrefab = Prefab(path.Substring(i + 6).Replace(".prefab", ""));
         }
         catch (Exception e) { Debug.LogException(e); }
     }
