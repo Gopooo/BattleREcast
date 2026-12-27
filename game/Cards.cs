@@ -8,6 +8,7 @@
 //   abilitytext=<description du pouvoir>
 //   cards=none (sans les cartes reservees du personnage copie)
 //   cards=<fichier>.json,<fichier>.json : ses propres cartes reservees, a la place de celles du personnage copie
+//   buffs=<fichier>.json,<fichier>.json : ses propres effets qui durent, poses par l'action AddBuff de ses cartes
 //   voice=<dossier> : ses propres sons, mods/sounds/<dossier>/<evenement>.wav (Character_Hit, SwapIn, OnRankUp, OnKnockedOut...)
 //   picture=<image> : <image>.png pour la carte, <image>_avatar.png en combat, <image>_deck.png dans les decks,
 //                     <image>_power.png pour la carte du pouvoir (sinon <image>.png)
@@ -103,6 +104,17 @@ public static class LocalCards
         return card;
     }
 
+    // Effet qui dure (piege, bonus, degats plus tard) : fiche ecrite comme celles du jeu, posee par l'action AddBuff avec son "id".
+    static void Buff(Dictionary<string, DefinitionBase> all, string file)
+    {
+        try
+        {
+            BuffDefinition buff = (BuffDefinition)JsonConvert.DeserializeObject(File.ReadAllText(Path.Combine(Folder, file)), typeof(BuffDefinition));
+            if (buff != null && buff.Id != null && buff.Id.Length == 36 && !all.ContainsKey(buff.Id)) all.Add(buff.Id, buff);
+        }
+        catch (Exception e) { Debug.LogException(e); }                  // un effet abime n'empeche pas la carte
+    }
+
     static void Add(Dictionary<string, DefinitionBase> all, string text)
     {
         string copy = Value(text, "copy"), id = Value(text, "id"), key = Value(text, "key"), prefab = Value(text, "prefab");
@@ -147,7 +159,9 @@ public static class LocalCards
             card.WwiseId = LocalMods.AddVoice(v, card.WwiseId);
         }
 
-        LocalMods.Need(id, v, Value(text, "basic") + "," + Value(text, "special") + "," + Value(text, "cards"));
+        string[] buffs = Value(text, "buffs").Split(',');
+        for (int i = 0; i < buffs.Length; i++) if (buffs[i].Trim().Length > 0) Buff(all, buffs[i].Trim());
+        LocalMods.Need(id, v, Value(text, "basic") + "," + Value(text, "special") + "," + Value(text, "cards") + "," + Value(text, "buffs"));
 
         string lender = Value(text, "attacks"), basic = Value(text, "basic"), special = Value(text, "special");
         bool lent = lender.Length > 0 && all.ContainsKey(lender) && all[lender] is CharacterDefinition;
