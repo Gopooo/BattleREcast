@@ -99,6 +99,7 @@ The game looks in its `mods` folder first (`Android/data/com.activision.skylande
   | Line | What it does |
   |---|---|
   | `element=UNDEAD` | Another element (AIR, EARTH, FIRE, LIFE, MAGIC, TECH, UNDEAD, WATER) |
+  | `file=cynder_rh` | Its own model file, `mods/battlemode/characters/cynder_rh.slq`, instead of the copied character's. The game then loads only the characters of the battle. Its effects are named `mods/cynder_rh/...` |
   | `health=290` | Its health |
   | `attack=50,50,90` | Its power at each of the three stages |
   | `attacks=` + a character ID | It uses the two attacks of that character |

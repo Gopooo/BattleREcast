@@ -37,6 +37,10 @@ public static class LocalMods
             CharacterDefinition d = c == null ? null : c.m_characterDefinition;
             if (d == null || needs == null || d.Id == null || !needs.TryGetValue(d.Id, out need)) return;
             float start = Time.realtimeSinceStartup;
+            // le fichier reste ouvert le temps de tout prendre, sinon le jeu le rouvre pour chaque effet
+            AssetBundleManager bundles = Global.GameApplication.GAAssetBundleManager;
+            string full;
+            AssetBundle[] open = bundles.m_bundleNamesWithVariant.TryGetValue(AssetBundlePaths.GetBundleName(d), out full) ? bundles.LoadAssetBundleWithDependencies(full) : null;
             string root = Path.Combine(Application.persistentDataPath, "mods/");
             int n = 0;
             for (int i = 1; i < need.Length; i++)
@@ -54,6 +58,7 @@ public static class LocalMods
             if (need[0].Length > 0 && Directory.Exists(root + "sounds/" + need[0]))
                 foreach (string file in Directory.GetFiles(root + "sounds/" + need[0], "*.wav"))
                 { Clip("mods/" + need[0] + "/" + Path.GetFileNameWithoutExtension(file)); n++; }
+            if (open != null) bundles.UnloadAssetBundles(open, false);
             Debug.Log("MODS: " + d.Id + ", " + n + " effects and sounds ready in " + (int)((Time.realtimeSinceStartup - start) * 1000f) + " ms");
         }
         catch (Exception e) { Debug.LogException(e); }
@@ -108,7 +113,7 @@ public static class LocalMods
         GameObject effect;
         if (effects.TryGetValue(name, out effect) && effect != null) return effect;
         int cut = name.IndexOf('/');
-        string file = "battlemode/characters/" + name.Substring(0, cut), short_ = name.Substring(cut + 1);
+        string file = LocalBundles.Open("battlemode/characters/" + name.Substring(0, cut).ToLowerInvariant()), short_ = name.Substring(cut + 1);
         effect = Global.GameApplication.GAAssetBundleManager.LoadAsset<GameObject>(file, short_);
         if (effect == null) return null;
         effects[name] = effect;

@@ -113,6 +113,7 @@ public static class LocalCards
         card.Id = id;
         card.characterlockey = key;
         if (prefab.Length > 0) card.PrefabName = prefab;
+        if (Value(text, "file").Length > 0) LocalBundles.Own(id, Value(text, "file"), from.foldername);
 
         string v = Value(text, "element");
         if (v.Length > 0) card.element = (Elements)Enum.Parse(typeof(Elements), v.ToUpper());
