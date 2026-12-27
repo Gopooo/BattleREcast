@@ -94,6 +94,13 @@ public static class LocalMods
         return clip;
     }
 
+    // Debut d'AssetBundleManager.UnloadBundlesForScene. En quittant une scene, le jeu detruit les fichiers communs, avec les
+    // shaders dont se servent les effets gardes ici (ils deviendraient roses au match suivant) : ils seront relus.
+    public static void Forget(bool destroy)
+    {
+        if (destroy) effects = null;
+    }
+
     // Effet du fichier d'un personnage : "flashwing/cynder_ghost"
     static GameObject Prefab(string name)
     {
