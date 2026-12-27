@@ -164,14 +164,19 @@ public static class LocalMods
         Sound(m, k == 1 ? file : file + "_" + k, volume);
     }
 
+    const string Cries = "|Attack_VO|Character_Hit|SwapIn|SwapOut|OnKnockedOut|OnKnockOut|OnDefeat|OnVictory|OnRankUp|"
+        + "TouchReaction|TouchReact|Intro_Taunt|OnCharacterSelect|OnCharacterLevel|OnCharacterGuilded|";
+
     // Debut d'AudioManager.Play. Vrai : le son est a nous, le moteur de sons du jeu n'a rien a faire.
     public static bool Sound(AudioManager m, string name, float volume)
     {
         if (name == null) return false;
         if (!name.StartsWith("mods/"))
         {
-            if (voice != null) Speak(m, name, volume);
-            return false;
+            if (voice == null) return false;
+            Speak(m, name, volume);
+            // cris et repliques : le moteur du jeu les dirait avec la voix du personnage qui prete ses bruits. Silence si on n'a pas la vraie.
+            return Cries.IndexOf("|" + (name.StartsWith("Play_") ? name.Substring(5) : name) + "|", StringComparison.Ordinal) >= 0;
         }
         try
         {
