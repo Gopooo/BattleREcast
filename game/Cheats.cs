@@ -27,7 +27,8 @@ static partial class LocalCamera
     static bool acted;                                  // une animation a ete lancee : remettre les personnages au repos ensuite
     static GameObject original;
     static bool endless, safeFoe, safeMe;               // tour infini, ennemi invincible, moi invincible
-    static int group;                                   // cartes : toutes, attaques, sans utilisation trouvee
+    static int group = 3;                               // cartes : toutes, attaques, sans utilisation trouvee, celles du personnage au combat
+    static string owner;                                // personnage dont la liste montre les cartes
 
     static GameInstance Game { get { return Global.GameApplication.FindConsumerGameInstance(true); } }
 
@@ -296,6 +297,13 @@ static partial class LocalCamera
 
     static void Cards()
     {
+        if (group == 3)
+        {
+            ClientStateFrameInfo.CharacterData now = Game.ClientLogic.ClientStateFrameInfo.FindCurrentCharacterDataForPlayerByPlayerType(Side(foe ? 3 : 0));
+            string who = now == null ? "" : now.CardInformation.CardDefId;
+            if (who != owner) { deck = null; first = 0; }               // il a change de place : ses cartes a lui
+            owner = who;
+        }
         if (deck == null)
         {
             deck = new List<string>();
@@ -305,21 +313,26 @@ static partial class LocalCamera
                 if (group == 2 && !DefinitionManager.Instance.HasDefinition<CardDefinition>(ids[i])) continue;
                 CardDefinition d = DefinitionManager.Instance.GetDefinition<CardDefinition>(ids[i]);
                 if (d == null || string.IsNullOrEmpty(d.CardName)) continue;
+                if (group == 3 && (d.LimitedToCharacter == null || !d.LimitedToCharacter.Contains(owner))) continue;
                 if (group == 1 && d.CardType != CardTypes.BasicAttack && d.CardType != CardTypes.SpecialAttack) continue;
                 string name = LocalizationManager.Instance.GetLocalization(d.CardName);
                 if (string.IsNullOrEmpty(name) || name == d.CardName) name = d.CardName.Replace("_name", "");       // pas de texte connu
-                else if (d.LimitedToCharacter != null && d.LimitedToCharacter.Count > 0 && DefinitionManager.Instance.HasDefinition<CharacterDefinition>(d.LimitedToCharacter[0]))
+                else if (group != 3 && d.LimitedToCharacter != null && d.LimitedToCharacter.Count > 0 && DefinitionManager.Instance.HasDefinition<CharacterDefinition>(d.LimitedToCharacter[0]))
                     name = name + " (" + Name(DefinitionManager.Instance.GetDefinition<CharacterDefinition>(d.LimitedToCharacter[0])) + ")";
+                if (group == 3) name = name + (d.CardType == CardTypes.BasicAttack ? " (ATTACK)" : d.CardType == CardTypes.SpecialAttack ? " (ABILITY)" : " (" + d.GemCost + ")");
                 deck.Add(name.Replace("|", " ") + "|" + ids[i]);
             }
             deck.Sort();
         }
         if (Hit(0.02f, 0.08f, 0.3f, 0.055f, "GIVE TO ME", !foe)) foe = false;
         if (Hit(0.33f, 0.08f, 0.3f, 0.055f, "GIVE TO THE ENEMY", foe)) foe = true;
-        string[] groups = "ALL THE CARDS,ATTACKS,NO USE FOUND IN THE GAME".Split(',');
-        for (int i = 0; i < 3; i++)
-            if (Hit(0.02f + i * 0.31f, 0.14f, 0.3f, 0.055f, groups[i], group == i)) { if (group != i) { group = i; deck = null; first = 0; } return; }
-        string pick = Choose(deck, 2, 10, 0.21f, group != 2);
+        string[] groups = "THIS CHARACTER,ALL THE CARDS,ATTACKS,UNUSED".Split(',');
+        for (int k = 0; k < 4; k++)
+        {
+            int i = k == 0 ? 3 : k - 1;
+            if (Hit(0.02f + k * 0.235f, 0.14f, 0.23f, 0.055f, groups[k], group == i)) { if (group != i) { group = i; deck = null; first = 0; } return; }
+        }
+        string pick = Choose(deck, 2, 10, 0.21f, group < 2);
         if (pick != null) Send((foe ? "givethem " : "gimme ") + pick, -1);
     }
 
