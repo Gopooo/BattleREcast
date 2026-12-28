@@ -188,13 +188,13 @@ public static class LocalShelves
             mine = room.AddComponent<UITexture>();
             if (icon.material != null) mine.shader = icon.material.shader;
         }
-        int side = Mathf.RoundToInt(Mathf.Min(icon.width, icon.height) * 1.5f);     // le symbole n'occupe que les deux tiers de l'image
+        int side = Mathf.RoundToInt(Mathf.Min(icon.width, icon.height) * 1.12f);     // aussi grand que les symboles du jeu
         mine.gameObject.SetActive(true);
         mine.mainTexture = image;
         mine.width = side;
         mine.height = side;
         mine.depth = icon.depth;
         Vector2 middle = icon.pivotOffset;                             // le milieu de l'icone, ou que soit son point d'attache
-        mine.transform.localPosition = new Vector3((0.5f - middle.x) * icon.width, (0.5f - middle.y) * icon.height - side * 0.023f, 0f);
+        mine.transform.localPosition = new Vector3((0.5f - middle.x) * icon.width, (0.5f - middle.y) * icon.height + side * 0.02f, 0f);
     }
 }
