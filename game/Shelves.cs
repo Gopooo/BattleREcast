@@ -174,7 +174,8 @@ public static class LocalShelves
     // Le symbole de l'element, pose sur l'icone du jeu : elle reste en place, vide, et la notre suit ses mouvements.
     static void Draw(UISprite icon, string look, string empty)
     {
-        Texture2D image = LocalLooks.Image(look + "_icon");
+        Texture2D image = LocalLooks.Image(look + "_tab");                   // avec une ombre, comme les icones voisines
+        if (image == null) image = LocalLooks.Image(look + "_icon");
         icon.gameObject.SetActive(true);
         icon.spriteName = empty;
         UITexture mine = Mine(icon);
