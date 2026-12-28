@@ -3,6 +3,7 @@
 //   copy=<identifiant du personnage copie>   id=<nouvel identifiant>   key=<cle du nom>   name=<nom>   prefab=<modele>
 // Facultatif :
 //   element=UNDEAD   health=290   attack=50 ou 50,50,90 (un nombre par palier)   sounds=<banque de sons>
+//   look=dark   lookcolor=74,52,150 : element montre a la place du vrai (Looks.cs)
 //   attacks=<identifiant du personnage qui prete ses attaques>   ability=<nom du pouvoir>
 //   basic=<fichier>.json   special=<fichier>.json : attaque de base et pouvoir ecrits a part, comme les fiches de cartes du jeu
 //   abilitytext=<description du pouvoir>
@@ -34,6 +35,7 @@ public static class LocalCards
         copied = new Dictionary<string, string>();
         pictures = new Dictionary<string, Texture2D>();
         materials = new Dictionary<string, Material>();
+        LocalLooks.Clear();
         try
         {
             if (!Directory.Exists(Folder)) return;
@@ -129,6 +131,8 @@ public static class LocalCards
 
         string v = Value(text, "element");
         if (v.Length > 0) card.element = (Elements)Enum.Parse(typeof(Elements), v.ToUpper());
+        try { LocalLooks.Add(id, Value(text, "picture"), Value(text, "look"), Value(text, "lookcolor")); }
+        catch (Exception e) { Debug.LogException(e); }              // sinon elle montre son vrai element
         v = Value(text, "health");
         if (v.Length > 0) card.base_max_hp = new List<int>(Numbers(v));
         v = Value(text, "attack");
