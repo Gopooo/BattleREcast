@@ -40,7 +40,7 @@ public static class LocalLooks
         if (face.Length > 0) looks[face] = look;
     }
 
-    static string Of(string key)
+    public static string Of(string key)
     {
         string look;
         return key != null && looks != null && looks.TryGetValue(key, out look) ? look : null;
@@ -169,7 +169,7 @@ public static class LocalLooks
         mesh.SetUVs(channel, all);
     }
 
-    static Texture2D Image(string name)
+    public static Texture2D Image(string name)
     {
         Texture2D image;
         if (pictures.TryGetValue(name, out image) && image != null) return image;

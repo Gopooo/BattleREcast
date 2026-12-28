@@ -47,6 +47,8 @@ public static class LocalCards
             }
         }
         catch (Exception e) { Debug.LogException(e); }                  // au pire, le jeu d'origine
+        try { LocalShelves.Sort(all); }
+        catch (Exception e) { Debug.LogException(e); }                  // au pire, les onglets d'origine
     }
 
     static string Value(string text, string name)

@@ -99,7 +99,7 @@ The game looks in its `mods` folder first (`Android/data/com.activision.skylande
   | Line | What it does |
   |---|---|
   | `element=UNDEAD` | Another element (AIR, EARTH, FIRE, LIFE, MAGIC, TECH, UNDEAD, WATER) |
-  | `look=dark` + `lookcolor=74,54,158` | Show another element than the real one (the game only knows eight). The rules and the playable cards still follow `element=`. `dark_icon.png` (only the symbol, on a transparent background: the ring and its coloured centre belong to the card frame) and `dark_back.png` in the same folder give its icon and card background |
+  | `look=dark` + `lookcolor=74,54,158` | Show another element than the real one (the game only knows eight). The rules and the playable cards still follow `element=`. `dark_icon.png` (only the symbol, on a transparent background: the ring and its coloured centre belong to the card frame) and `dark_back.png` in the same folder give its icon and card background. The collection gets one more tab per element like this, with the cards reserved to its Skylanders |
   | `file=cynder_rh` | Its own model file, `mods/battlemode/characters/cynder_rh.slq`, instead of the copied character's. The game then loads only the characters of the battle. Its effects are named `mods/cynder_rh/...` |
   | `health=290` | Its health |
   | `attack=50,50,90` | Its power at each of the three stages |
