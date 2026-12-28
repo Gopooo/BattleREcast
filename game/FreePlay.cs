@@ -27,7 +27,8 @@ static class LocalFreePlay
     static string[] Choices(int setting)
     {
         string places = "AIR,EARTH,FIRE,LIFE,MAGIC,TECH,UNDEAD,WATER,KAOS,DOJO";
-        return (setting == Stage ? "RANDOM," + places : setting == Music ? "SAME AS STAGE,RANDOM," + places + ",BOSS,OLD BATTLE"
+        string[] mine = setting == Stage ? LocalStages.Names(false) : new string[0];         // stages du joueur, apres ceux du jeu
+        return (setting == Stage ? "RANDOM," + places + (mine.Length > 0 ? "," + string.Join(",", mine) : "") : setting == Music ? "SAME AS STAGE,RANDOM," + places + ",BOSS,OLD BATTLE"
             : setting == Team ? "I CHOOSE,RANDOM,SAME AS MINE,ORIGINAL" : setting == Level ? "EASY,NORMAL,HARD" : "OFF,MILOTA 1,MILOTA 2,MILOTA 3,MILOTA 4,MILOTA 5,MILOTA 6,JINGHUI 1,TECH DEMO").Split(',');
     }
     // milotamission1 a 6, jinghuimission1 et tutorialtechdemo1
@@ -61,6 +62,7 @@ static class LocalFreePlay
         if (alpha > 0f && panel == null && vs.activeInHierarchy)
         {
             MainMenu menu = UnityEngine.Object.FindObjectOfType(typeof(MainMenu)) as MainMenu;
+            LocalStages.Names(true);
             if (menu != null && menu.m_storyButton != null) Build(menu, vs);
         }
         if (panel == null) return;
@@ -319,11 +321,17 @@ static class LocalFreePlay
         Settings.BattleModeVarsContainer vars = Global.GameApplication.Settings.BattleModeVars;
         string id = vars.RankedPlayMissionList.GetValue();
         MissionDefinition m = DefinitionManager.Instance.GetDefinition<MissionDefinition>(id);
-        int stage = Get(Stage), music = Get(Music), places = Choices(Stage).Length - 1;
+        int extra = LocalStages.Names(false).Length, stage = Get(Stage), music = Get(Music), places = Choices(Stage).Length - 1 - extra, own = stage - places - 1;
+        if (own >= 0)
+        {
+            stage = Array.IndexOf(Choices(Stage), LocalStages.Base(own));
+            if (stage < 1 || stage > places) stage = 1;
+        }
         if (stage == 0) stage = UnityEngine.Random.Range(1, places + 1);
         // 1 a 10 : comme les stages ; 11 : boss ; 12 : l'ancienne musique de combat, d'avant les royaumes
         if (music == 0) music = stage; else if (music == 1) music = UnityEngine.Random.Range(1, places + 2); else music--;
         m.stagePrefab = (MissionDefinition.MissionStages)int.Parse("1,2,3,11,10,6,7,8,4,9".Split(',')[stage - 1]);
+        LocalStages.Choose(m, own >= 0 ? own : -1);
         m.islandType = (MissionIsland.IslandType)int.Parse("6,7,1,2,8,4,5,3,10,12".Split(',')[stage - 1]);
         m.battleModeBGM = music == places + 2 ? "battle_music" : music == places + 1 ? "boss_music" : music == places ? "tutorial_music" : Choices(Stage)[music].ToLower() + "_mission_music";
         m.enemyMirrorMode = Get(Team) == 2;

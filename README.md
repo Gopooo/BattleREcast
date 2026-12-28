@@ -114,6 +114,8 @@ The game looks in its `mods` folder first (`Android/data/com.activision.skylande
   | `buffs=mycard_trap.json` | Its own lasting effects (traps, damage on a later turn...), written like the buff files of the game. A card starts one with the action `AddBuff` and its `id` |
   | `picture=cynder` | Its own pictures, next to the text file: `cynder.png` (card), `cynder_avatar.png` (battle), `cynder_deck.png` (decks), `cynder_power.png` (ability card) |
 
+Extra stages for Free Play go in `mods/stages/`: one `<file>.txt` (`name=`, `base=` a stage of the game whose lights are kept, `data=` a folder with `stage.bin` and its `.png` pictures). They show up at the end of the STAGE choice. The format is described in `game/Stages.cs`.
+
   In these attack files, a sound named `mods/mycard/shout` plays your own `mods/sounds/mycard/shout.wav` (16-bit WAV), and an effect named `mods/flashwing/myeffect` is the prefab `myeffect` in that character's file. A projectile whose name starts with `arrow_` always points at its target. With the `Spot` trajectory, an effect whose name starts with `beam_` is stretched from the attacker to the target, and `timed_` stays in place for its `Duration`. An animation clip named `myeffect_anim` in the same file plays with the effect.
 
   `copy` is the ID of the character in `battlecast-definitions.txt`, `id` is any new one, and `prefab` is the name of the model in the copied character's file. Do not use an extra card against a friend who does not have it.

@@ -1,0 +1,194 @@
+// Stages du joueur, pour FREE PLAY : mods/stages/<fichier>.txt
+//   name=FOREST              nom dans le choix STAGE
+//   base=LIFE                stage du jeu charge en meme temps : ses lumieres eclairent les personnages, son decor est cache
+//   data=forest01            mods/stages/forest01/ : stage.bin (les formes) et ses images .png
+//   move=0,0,0  turn=0  scale=1      facultatif : place du decor
+// Le combat, les cameras et les regles sont ceux du jeu. Au moindre probleme, le stage du jeu reste visible.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using UnityEngine;
+
+public static class LocalStages
+{
+    static string[] files, names;
+    static MissionDefinition mission;                                  // la mission Free Play et le stage choisi pour elle
+    static string file;
+
+    static string Folder { get { return Path.Combine(Application.persistentDataPath, "mods/stages"); } }
+
+    // Les noms des stages en plus, relus quand le menu s'ouvre.
+    public static string[] Names(bool again)
+    {
+        if (names != null && !again) return names;
+        List<string> f = new List<string>(), n = new List<string>();
+        try
+        {
+            if (Directory.Exists(Folder))
+            {
+                string[] all = Directory.GetFiles(Folder, "*.txt");
+                Array.Sort(all, string.CompareOrdinal);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    string name = Value(File.ReadAllText(all[i]), "name").Replace(',', ' ').ToUpper();
+                    if (name.Length == 0) continue;
+                    f.Add(all[i]);
+                    n.Add(name);
+                }
+            }
+        }
+        catch (Exception e) { Debug.LogException(e); }
+        files = f.ToArray();
+        names = n.ToArray();
+        return names;
+    }
+
+    // Le stage du jeu qui va avec, comme il est ecrit dans la liste (LIFE...).
+    public static string Base(int which) { return Value(File.ReadAllText(files[which]), "base").ToUpper(); }
+
+    // which : numero du stage en plus, -1 pour un stage du jeu
+    public static void Choose(MissionDefinition m, int which)
+    {
+        mission = m;
+        file = which < 0 ? null : files[which];
+    }
+
+    static string Value(string text, string name)
+    {
+        string[] lines = text.Replace("\r", "").Split('\n');
+        for (int i = 0; i < lines.Length; i++) if (lines[i].StartsWith(name + "=")) return lines[i].Substring(name.Length + 1).Trim();
+        return "";
+    }
+
+    static float Number(string text, float normal)
+    {
+        float v;
+        return float.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : normal;
+    }
+
+    // Debut de MissionLoader.OnLevelFinishedLoading : le decor du jeu vient d'etre charge, l'ecran de chargement est encore la.
+    public static void Ready(MissionLoader loader)
+    {
+        if (file == null || mission == null || loader.m_missionDefinition != mission) return;
+        GameObject made = null;
+        try
+        {
+            float start = Time.realtimeSinceStartup;
+            GameObject game = GameObject.Find("/" + mission.stagePrefab.ToString());
+            if (game == null) { Debug.LogError("STAGE: scenery of " + mission.stagePrefab + " not found"); return; }
+            string text = File.ReadAllText(file);
+            made = new GameObject("Mod stage");
+            made.SetActive(false);
+            Build(made, Path.Combine(Folder, Value(text, "data")), game);
+            string[] move = Value(text, "move").Split(',');
+            if (move.Length == 3) made.transform.position = new Vector3(Number(move[0], 0f), Number(move[1], 0f), Number(move[2], 0f));
+            made.transform.rotation = Quaternion.Euler(0f, Number(Value(text, "turn"), 0f), 0f);
+            made.transform.localScale = Vector3.one * Number(Value(text, "scale"), 1f);
+            Renderer[] old = game.GetComponentsInChildren<Renderer>(true);
+            made.transform.parent = game.transform;                    // enleve avec lui a la fin du combat
+            for (int i = 0; i < old.Length; i++) old[i].enabled = false;
+            made.SetActive(true);
+            Debug.Log("STAGE: " + Path.GetFileName(file) + " ready in " + (int)((Time.realtimeSinceStartup - start) * 1000f) + " ms");
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            if (made != null) UnityEngine.Object.Destroy(made);
+        }
+    }
+
+    // stage.bin : nombre de formes, puis pour chacune : genre, image, teinte, sommets, coordonnees d'image, triangles.
+    //   0 : image telle quelle        1 : image decoupee, teintee        2 : ombres et lumieres, multipliees sur ce qui est dessous
+    static void Build(GameObject made, string folder, GameObject game)
+    {
+        Dictionary<string, Texture2D> images = new Dictionary<string, Texture2D>();
+        Shader plain = Get("Unlit/Texture", "fx_pyroclastic_target", game), cut = Get("Legacy Shaders/Transparent/Cutout/VertexLit", "agelessbonsai", game),
+            light = Get("Particles/Multiply (Double)", "vfx_impending_doom", game);
+        if (plain == null) plain = Get("Mobile/Unlit (Supports Lightmap)", "vfx_go_fish_casting", game);
+        if (plain == null) throw new Exception("STAGE: no shader");
+        using (BinaryReader r = new BinaryReader(new MemoryStream(File.ReadAllBytes(Path.Combine(folder, "stage.bin")))))
+        {
+            int parts = r.ReadInt32();
+            for (int p = 0; p < parts; p++)
+            {
+                int kind = r.ReadInt32();
+                string name = r.ReadString();
+                Color tint = new Color(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), 1f);
+                int n = r.ReadInt32();
+                Vector3[] v = new Vector3[n];
+                Vector2[] uv = new Vector2[n];
+                for (int i = 0; i < n; i++) v[i] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                for (int i = 0; i < n; i++) uv[i] = new Vector2(r.ReadSingle(), r.ReadSingle());
+                int[] t = new int[r.ReadInt32()];
+                for (int i = 0; i < t.Length; i++) t[i] = r.ReadInt32();
+                Shader shader = kind == 0 ? plain : kind == 1 ? cut : light;
+                if (shader == null) { Debug.LogError("STAGE: no shader for part " + p); continue; }
+
+                Texture2D image;
+                if (!images.TryGetValue(name, out image))
+                {
+                    image = new Texture2D(2, 2, TextureFormat.ARGB32, true);
+                    image.LoadImage(File.ReadAllBytes(Path.Combine(folder, name + ".png")));
+                    image.wrapMode = kind == 2 ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+                    image.anisoLevel = 4;
+                    images[name] = image;
+                }
+                Mesh mesh = new Mesh();
+                mesh.vertices = v;
+                mesh.uv = uv;
+                mesh.triangles = t;
+                if (kind == 1) mesh.RecalculateNormals();
+                if (kind == 2)
+                {
+                    Color32[] half = new Color32[n];
+                    for (int i = 0; i < n; i++) half[i] = new Color32(128, 128, 128, 255);
+                    mesh.colors32 = half;
+                }
+                mesh.RecalculateBounds();
+                Material m = new Material(shader);
+                m.mainTexture = image;
+                if (kind == 1)
+                {
+                    m.SetColor("_Color", Color.black);
+                    m.SetColor("_SpecColor", Color.black);
+                    m.SetColor("_Emission", tint);
+                    m.SetFloat("_Cutoff", 0.5f);
+                }
+                if (kind == 2) m.renderQueue = 2460;                    // juste apres les decors et les personnages, avant les effets
+                GameObject o = new GameObject("part " + p);
+                o.transform.parent = made.transform;
+                o.AddComponent<MeshFilter>().sharedMesh = mesh;
+                MeshRenderer shown = o.AddComponent<MeshRenderer>();
+                shown.sharedMaterial = m;
+                shown.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                shown.receiveShadows = false;
+            }
+        }
+    }
+
+    // Un shader du jeu : deja la, dans le decor, ou pris a l'un de ses effets.
+    static Shader Get(string name, string effect, GameObject game)
+    {
+        Shader s = Shader.Find(name);
+        if (s != null) return s;
+        s = In(game, name);
+        if (s != null) return s;
+        s = In(Global.GameApplication.GAAssetBundleManager.LoadAsset<GameObject>("battlemode/vfx.sab", effect), name);
+        if (s == null) Debug.LogError("STAGE: shader " + name + " not found");
+        return s;
+    }
+
+    static Shader In(GameObject o, string name)
+    {
+        if (o == null) return null;
+        Renderer[] all = o.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            Material[] m = all[i].sharedMaterials;
+            for (int j = 0; j < m.Length; j++)
+                if (m[j] != null && m[j].shader != null && (m[j].shader.name == name || "Legacy Shaders/" + m[j].shader.name == name)) return m[j].shader;
+        }
+        return null;
+    }
+}
