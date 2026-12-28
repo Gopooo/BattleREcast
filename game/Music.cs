@@ -241,7 +241,7 @@ public static class LocalMusic
         for (int i = 0; i < labels.Length; i++)
         {
             MonoBehaviour[] all = labels[i].GetComponents<MonoBehaviour>();
-            for (int j = 0; j < all.Length; j++) if (!(all[j] is UILabel)) all[j].enabled = false;
+            for (int j = 0; j < all.Length; j++) if (!(all[j] is UILabel || all[j] is UIButton)) all[j].enabled = false;     // ici, le texte et le bouton sont le meme objet
             labels[i].text = Text;
             label = labels[i];
         }
@@ -250,6 +250,7 @@ public static class LocalMusic
         UIButton button = made.GetComponent<UIButton>();
         button.onClick.Clear();
         EventDelegate.Add(button.onClick, new EventDelegate.Callback(Switch));
+        button.enabled = true;
         button.isEnabled = true;
     }
 }
