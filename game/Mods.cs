@@ -65,7 +65,7 @@ public static class LocalMods
     }
 
     // Un seul lecteur, garde d'un combat a l'autre. Les sons du jeu ne passent pas par Unity : sa camera n'a pas forcement d'oreille.
-    static AudioSource Player()
+    public static AudioSource Player()
     {
         if (player == null)
         {

@@ -114,7 +114,9 @@ The game looks in its `mods` folder first (`Android/data/com.activision.skylande
   | `buffs=mycard_trap.json` | Its own lasting effects (traps, damage on a later turn...), written like the buff files of the game. A card starts one with the action `AddBuff` and its `id` |
   | `picture=cynder` | Its own pictures, next to the text file: `cynder.png` (card), `cynder_avatar.png` (battle), `cynder_deck.png` (decks), `cynder_power.png` (ability card) |
 
-Extra stages for Free Play go in `mods/stages/`: one `<file>.txt` (`name=`, `base=` a stage of the game whose lights are kept, `data=` a folder with `stage.bin` and its `.png` pictures). They show up at the end of the STAGE choice. The format is described in `game/Stages.cs`.
+Extra stages for Free Play go in `mods/stages/`: one `<file>.txt` (`name=`, `base=` a stage of the game whose lights are kept, `data=` a folder with `stage.bin` and its `.png` pictures). They have their own pages in the STAGE choice. Optional: `<file>.jpg` (its picture there), `music=` and `ambience=` (a file of `mods/music/`, `.ogg` or `.mp3`), and `effects.bin` in the data folder (moving glows, water, fire, sparks...). The formats are described in `game/Stages.cs`, `game/Music.cs` and `game/StageEffects.cs`.
+
+The music can be turned off in the settings of the main menu (MUSIC: ON / OFF).
 
   In these attack files, a sound named `mods/mycard/shout` plays your own `mods/sounds/mycard/shout.wav` (16-bit WAV), and an effect named `mods/flashwing/myeffect` is the prefab `myeffect` in that character's file. A projectile whose name starts with `arrow_` always points at its target. With the `Spot` trajectory, an effect whose name starts with `beam_` is stretched from the attacker to the target, and `timed_` stays in place for its `Duration`. An animation clip named `myeffect_anim` in the same file plays with the effect.
 

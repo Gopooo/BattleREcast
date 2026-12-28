@@ -2,7 +2,9 @@
 //   name=FOREST              nom dans le choix STAGE
 //   base=LIFE                stage du jeu charge en meme temps : ses lumieres eclairent les personnages, son decor est cache
 //   data=forest01            mods/stages/forest01/ : stage.bin (les formes) et ses images .png
+//   music=MIRAGE_1           facultatif : sa musique, mods/music/MIRAGE_1.ogg      ambience=AMB_FIRE : son de fond
 //   move=0,0,0  turn=0  scale=1      facultatif : place du decor
+// mods/stages/<data>/effects.bin : effets animes (StageEffects.cs)      mods/stages/<fichier>.jpg : image dans le choix des stages
 // Le combat, les cameras et les regles sont ceux du jeu. Au moindre probleme, le stage du jeu reste visible.
 using System;
 using System.Collections.Generic;
@@ -14,7 +16,8 @@ public static class LocalStages
 {
     static string[] files, names;
     static MissionDefinition mission;                                  // la mission Free Play et le stage choisi pour elle
-    static string file;
+    static string file, photo;
+    static float when;
 
     static string Folder { get { return Path.Combine(Application.persistentDataPath, "mods/stages"); } }
 
@@ -41,11 +44,54 @@ public static class LocalStages
         catch (Exception e) { Debug.LogException(e); }
         files = f.ToArray();
         names = n.ToArray();
+        Array.Sort(names, files, StringComparer.Ordinal);
         return names;
     }
 
     // Le stage du jeu qui va avec, comme il est ecrit dans la liste (LIFE...).
     public static string Base(int which) { return Value(File.ReadAllText(files[which]), "base").ToUpper(); }
+
+    public static string Music(int which) { return Value(File.ReadAllText(files[which]), "music"); }
+    public static string Ambience(int which) { return Value(File.ReadAllText(files[which]), "ambience"); }
+
+    // Image d'un stage. which : numero du stage en plus, ou -1 - (numero du stage du jeu). null si elle n'existe pas.
+    public static Texture2D Picture(int which)
+    {
+        string f = which >= 0 ? Path.ChangeExtension(files[which], ".jpg") : Path.Combine(Folder, "game_" + (-1 - which) + ".png");
+        if (!File.Exists(f)) return null;
+        Texture2D t = new Texture2D(2, 2, TextureFormat.RGB24, false);
+        if (!t.LoadImage(File.ReadAllBytes(f))) { UnityEngine.Object.Destroy(t); return null; }
+        t.wrapMode = TextureWrapMode.Clamp;
+        return t;
+    }
+
+    // Les stages du jeu n'ont pas d'image : une photo est prise la premiere fois qu'on y joue, une seconde apres le debut du combat.
+    public static void Photo()
+    {
+        if (photo == null) return;
+        if (when == 0f) when = Time.time;
+        if (Time.time - when < 1f) return;
+        string to = photo;
+        photo = null;
+        Camera eye = Camera.main;
+        if (eye == null) return;
+        RenderTexture before = RenderTexture.active, old = eye.targetTexture, room = RenderTexture.GetTemporary(480, 270, 24);
+        try
+        {
+            eye.targetTexture = room;
+            eye.Render();
+            RenderTexture.active = room;
+            Texture2D t = new Texture2D(480, 270, TextureFormat.RGB24, false);
+            t.ReadPixels(new Rect(0f, 0f, 480f, 270f), 0, 0);
+            Directory.CreateDirectory(Folder);
+            File.WriteAllBytes(to, t.EncodeToPNG());
+            UnityEngine.Object.Destroy(t);
+        }
+        catch (Exception e) { Debug.LogException(e); }
+        eye.targetTexture = old;
+        RenderTexture.active = before;
+        RenderTexture.ReleaseTemporary(room);
+    }
 
     // which : numero du stage en plus, -1 pour un stage du jeu
     public static void Choose(MissionDefinition m, int which)
@@ -70,7 +116,17 @@ public static class LocalStages
     // Debut de MissionLoader.OnLevelFinishedLoading : le decor du jeu vient d'etre charge, l'ecran de chargement est encore la.
     public static void Ready(MissionLoader loader)
     {
-        if (file == null || mission == null || loader.m_missionDefinition != mission) return;
+        LocalMusic.Ready(loader.m_missionDefinition);
+        LocalEffects.Stop();
+        bool mine = file != null && mission != null && loader.m_missionDefinition == mission;
+        photo = null;
+        when = 0f;
+        if (!mine)
+        {
+            if (loader.m_missionDefinition != null) photo = Path.Combine(Folder, "game_" + (int)loader.m_missionDefinition.stagePrefab + ".png");
+            if (photo != null && File.Exists(photo)) photo = null;
+            return;
+        }
         GameObject made = null;
         try
         {
@@ -89,6 +145,8 @@ public static class LocalStages
             made.transform.parent = game.transform;                    // enleve avec lui a la fin du combat
             for (int i = 0; i < old.Length; i++) old[i].enabled = false;
             made.SetActive(true);
+            try { LocalEffects.Load(made, Path.Combine(Folder, Value(text, "data")), Particle("Particles/Additive(BHS)", "particles_additive(bhs)"), Particle("Particles/Alpha Blended(BHS)", "particle alpha blend(bhs)")); }
+            catch (Exception e) { LocalEffects.Stop(); Debug.LogException(e); }          // sans ses effets, le stage reste bon
             Debug.Log("STAGE: " + Path.GetFileName(file) + " ready in " + (int)((Time.realtimeSinceStartup - start) * 1000f) + " ms");
         }
         catch (Exception e)
@@ -165,6 +223,15 @@ public static class LocalStages
                 shown.receiveShadows = false;
             }
         }
+    }
+
+    // Les deux shaders d'effets sont dans le fichier commun, toujours charge.
+    static Shader Particle(string name, string asset)
+    {
+        Shader s = Shader.Find(name);
+        if (s == null) s = Global.GameApplication.GAAssetBundleManager.LoadAsset<Shader>("shared_assets.sab", asset);
+        if (s == null) throw new Exception("STAGE: shader " + name + " not found");
+        return s;
     }
 
     // Un shader du jeu : deja la, dans le decor, ou pris a l'un de ses effets.

@@ -51,7 +51,9 @@ static partial class LocalCamera
     // Appele par OnGUI, plusieurs fois par image ; la camera ne bouge que pendant l'affichage, une fois par image.
     public static void Draw()
     {
+        if (Event.current.type == EventType.Repaint) { LocalMusic.Tick(); LocalEffects.Tick(on ? eye : null); }
         if (!Fighting) { if (on) Stop(); Finish(); return; }
+        if (Event.current.type == EventType.Layout) LocalStages.Photo();
         GameObject window = GUIManager.Instance == null ? null : GUIManager.Instance.m_confirmationPanel;
         bool asking = !on && window != null && window.activeInHierarchy && Unlocked;
         if (asking && door == null && !plain)
@@ -150,6 +152,7 @@ static partial class LocalCamera
     // Touche retour ou Echap : sort de la camera libre, ou ferme le menu, au lieu de proposer de quitter le combat.
     public static bool Back()
     {
+        if (LocalFreePlay.CloseGallery()) return true;
         if (on) { Stop(); return true; }
         if (!open) return false;
         Close();

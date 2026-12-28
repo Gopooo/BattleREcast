@@ -7,7 +7,7 @@ using BattleMode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-static class LocalFreePlay
+static partial class LocalFreePlay
 {
     static UIButton panel;                          // copie du panneau VS
     static UILabel title;                           // son texte
@@ -19,6 +19,7 @@ static class LocalFreePlay
     static string test;                             // mission d'essai en cours
     static int phase;                               // 1 : choix des ennemis, 2 : choix de son equipe
     static List<CardInformation> enemies, enemyCards;
+    static string[] tracks;                         // musiques du joueur
     static Texture2D picture;                       // image du panneau
 
     const int Stage = 0, Music = 1, Team = 2, Level = 3, Test = 4, Count = 5;
@@ -28,7 +29,8 @@ static class LocalFreePlay
     {
         string places = "AIR,EARTH,FIRE,LIFE,MAGIC,TECH,UNDEAD,WATER,KAOS,DOJO";
         string[] mine = setting == Stage ? LocalStages.Names(false) : new string[0];         // stages du joueur, apres ceux du jeu
-        return (setting == Stage ? "RANDOM," + places + (mine.Length > 0 ? "," + string.Join(",", mine) : "") : setting == Music ? "SAME AS STAGE,RANDOM," + places + ",BOSS,OLD BATTLE"
+        if (setting == Music) mine = tracks == null ? tracks = LocalMusic.Names() : tracks;
+        return (setting == Stage ? "RANDOM," + places + (mine.Length > 0 ? "," + string.Join(",", mine) : "") : setting == Music ? "SAME AS STAGE,RANDOM," + places + ",BOSS,OLD BATTLE" + (mine.Length > 0 ? "," + string.Join(",", mine) : "")
             : setting == Team ? "I CHOOSE,RANDOM,SAME AS MINE,ORIGINAL" : setting == Level ? "EASY,NORMAL,HARD" : "OFF,MILOTA 1,MILOTA 2,MILOTA 3,MILOTA 4,MILOTA 5,MILOTA 6,JINGHUI 1,TECH DEMO").Split(',');
     }
     // milotamission1 a 6, jinghuimission1 et tutorialtechdemo1
@@ -63,6 +65,7 @@ static class LocalFreePlay
         {
             MainMenu menu = UnityEngine.Object.FindObjectOfType(typeof(MainMenu)) as MainMenu;
             LocalStages.Names(true);
+            tracks = null;
             if (menu != null && menu.m_storyButton != null) Build(menu, vs);
         }
         if (panel == null) return;
@@ -209,7 +212,8 @@ static class LocalFreePlay
         if (r != null) r.SetAnchor((Transform)null);
     }
 
-    // Les reglages cote a cote, du bord gauche de STORY au bord droit de FREE PLAY. Toucher un reglage passe au choix suivant.
+    // Les reglages cote a cote, du bord gauche de STORY au bord droit de FREE PLAY. STAGE et MUSIC ouvrent leur page (Gallery.cs),
+    // les autres passent au choix suivant.
     static void Settings(GameObject made, float left)
     {
         Transform c = made.transform, model = title.transform;
@@ -261,7 +265,7 @@ static class LocalFreePlay
     // Une mission d'essai a son stage, sa musique et ses personnages : les autres reglages sont eteints.
     static void Write(int setting)
     {
-        values[setting].text = Name(setting) + "\n" + Choices(setting)[Get(setting)];
+        values[setting].text = Name(setting) + "\n" + Choices(setting)[Get(setting)].Replace('_', ' ');
         values[setting].color = setting != Test && Get(Test) > 0 ? new Color(0.45f, 0.45f, 0.45f, 1f) : new Color(1f, 0.86f, 0.25f, 1f);
     }
     static void Change(int setting)
@@ -270,8 +274,8 @@ static class LocalFreePlay
         PlayerPrefs.Save();
         for (int i = 0; i < Count; i++) Write(i);
     }
-    static void NextStage() { Change(Stage); }
-    static void NextMusic() { Change(Music); }
+    static void NextStage() { OpenGallery(Stage); }
+    static void NextMusic() { OpenGallery(Music); }
     static void NextTeam() { Change(Team); }
     static void NextLevel() { Change(Level); }
     static void NextTest() { Change(Test); }
@@ -315,6 +319,9 @@ static class LocalFreePlay
         return true;
     }
 
+    // Numero du decor dans le jeu.
+    static int Prefab(int stage) { return int.Parse("1,2,3,11,10,6,7,8,4,9".Split(',')[stage - 1]); }
+
     // La fiche de mission utilisee est celle d'un essai des developpeurs (mode classe), que rien d'autre n'utilise.
     static void Prepare()
     {
@@ -328,10 +335,14 @@ static class LocalFreePlay
             if (stage < 1 || stage > places) stage = 1;
         }
         if (stage == 0) stage = UnityEngine.Random.Range(1, places + 1);
+        // sa musique a lui : celle du stage, ou celle choisie dans la liste
+        string mine = music >= Own(Music) ? Choices(Music)[music] : music == 0 && own >= 0 ? LocalStages.Music(own) : null;
+        if (music >= Own(Music)) music = 0;
         // 1 a 10 : comme les stages ; 11 : boss ; 12 : l'ancienne musique de combat, d'avant les royaumes
         if (music == 0) music = stage; else if (music == 1) music = UnityEngine.Random.Range(1, places + 2); else music--;
-        m.stagePrefab = (MissionDefinition.MissionStages)int.Parse("1,2,3,11,10,6,7,8,4,9".Split(',')[stage - 1]);
+        m.stagePrefab = (MissionDefinition.MissionStages)Prefab(stage);
         LocalStages.Choose(m, own >= 0 ? own : -1);
+        LocalMusic.Choose(m, mine, own >= 0 ? LocalStages.Ambience(own) : null);
         m.islandType = (MissionIsland.IslandType)int.Parse("6,7,1,2,8,4,5,3,10,12".Split(',')[stage - 1]);
         m.battleModeBGM = music == places + 2 ? "battle_music" : music == places + 1 ? "boss_music" : music == places ? "tutorial_music" : Choices(Stage)[music].ToLower() + "_mission_music";
         m.enemyMirrorMode = Get(Team) == 2;
@@ -478,6 +489,8 @@ static class LocalFreePlay
     // Les boutons NEXT et PREV ont ete retires aussi, et le script attendait la reponse pour toujours. Appele par OnGUI.
     public static void Draw()
     {
+        try { Gallery(); }
+        catch (Exception e) { Debug.LogException(e); broken = true; CloseGallery(); }
         if (test == null || !On || GameStateTracker.Instance.state != GameStateTracker.GameState.BattleMode || Game.ClientLogic == null) return;
         ClientPlaySystem.Manager client = Game.ClientLogic.ClientPlaySystemManager;
         if (client == null) return;
