@@ -2,7 +2,8 @@
 // de ces huit elements pour les regles et les cartes jouables, et montre celui-ci a la place.
 //   look=dark             nom de l'element montre
 //   lookcolor=74,52,150   sa couleur
-//   mods/cards/<look>_icon.png : son icone          mods/cards/<look>_back.png : le fond derriere le personnage
+//   mods/cards/<look>_icon.png : son symbole seul, sur fond transparent (l'anneau et le rond de couleur sont dans le cadre)
+//   mods/cards/<look>_back.png : le fond derriere le personnage
 // Au moindre probleme, la carte garde l'apparence de son vrai element.
 using System;
 using System.Collections.Generic;
@@ -122,54 +123,50 @@ public static class LocalLooks
         return true;
     }
 
-    // Le cadre est peint sommet par sommet. Ce qui change d'un element a l'autre prend la nouvelle couleur, le reste ne bouge pas.
+    // Le cadre est un masque gris. Ses teintes sont dans le modele, les memes pour tous les sommets : la couleur pour les filets clairs,
+    // le 2e jeu de coordonnees pour les bords, le 3e pour le panneau du texte et le rond de l'icone, le 4e pour le metal (on n'y touche pas).
     static void Frame(DynamicCard card, string look)
     {
         MeshFilter shape = card.m_cardFrameImage == null ? null : card.m_cardFrameImage.GetComponent<MeshFilter>();
         Mesh from = shape == null ? null : shape.sharedMesh;
-        if (from == null || card.m_variant == BattleMode.CardVariant.Gold || from.name.EndsWith("_" + look)) return;
+        if (from == null || (int)card.m_variant > 1 || !from.name.EndsWith("_Card_Cutout")) return;       // or, ou deja fait
+        if (from.colors.Length == 0) return;
         string key = from.GetInstanceID() + "_" + look;
         Mesh mine;
         if (!frames.TryGetValue(key, out mine) || mine == null)
         {
-            Color[] a = from.colors, b = null;
-            if (a.Length == 0) return;
-            foreach (Mesh other in Resources.FindObjectsOfTypeAll(typeof(Mesh)))
-                if (other != from && other.name == from.name && other.vertexCount == from.vertexCount && Differ(a, other.colors)) { b = other.colors; break; }
-            float top = 0.01f;
-            for (int i = 0; i < a.Length; i++) if (Painted(a[i], b, i)) top = Mathf.Max(top, a[i].maxColorComponent);
             Color c = colors[look];
-            for (int i = 0; i < a.Length; i++)
-            {
-                if (!Painted(a[i], b, i)) continue;
-                float light = a[i].maxColorComponent / top;
-                a[i] = new Color(c.r * light, c.g * light, c.b * light, a[i].a);
-            }
+            float low = Mathf.Min(c.r, Mathf.Min(c.g, c.b)) * 0.75f;
+            Color edge = new Color((c.r - low) * 0.95f, (c.g - low) * 0.95f, (c.b - low) * 0.95f, 1f);
             mine = (Mesh)UnityEngine.Object.Instantiate(from);
             mine.name = from.name + "_" + look;
-            mine.colors = a;
+            Color[] lines = from.colors;
+            Color first = lines[0];
+            int count = lines.Length;
+            if (first.maxColorComponent > 0.05f)                       // cadre ordinaire : filets, bords, panneau
+            {
+                Color light = Color.Lerp(c, Color.white, 0.5f);
+                for (int i = 0; i < count; i++) lines[i] = light;
+                mine.colors = lines;
+                Paint(mine, 1, edge, count);
+                Paint(mine, 2, c, count);
+            }
+            else if ((int)card.m_variant == 1)                         // argent : bords clairs, panneau presque noir
+            {
+                Paint(mine, 1, c, count);
+                Paint(mine, 2, c * 0.09f, count);
+            }
+            else Paint(mine, 2, c, count);                             // carte du portail : bords blancs
             frames[key] = mine;
         }
         shape.sharedMesh = mine;
     }
 
-    static bool Differ(Color[] a, Color[] b)
+    static void Paint(Mesh mesh, int channel, Color c, int count)
     {
-        if (b.Length != a.Length) return false;
-        for (int i = 0; i < a.Length; i++) if (Far(a[i], b[i])) return true;
-        return false;
-    }
-
-    static bool Far(Color a, Color b)
-    {
-        return Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) > 0.03f;
-    }
-
-    // Sans autre cadre pour comparer : les gris et les blancs (le metal) restent.
-    static bool Painted(Color a, Color[] b, int i)
-    {
-        if (b != null) return Far(a, b[i]);
-        return a.maxColorComponent - Mathf.Min(a.r, Mathf.Min(a.g, a.b)) > 0.06f;
+        List<Vector4> all = new List<Vector4>(count);
+        for (int i = 0; i < count; i++) all.Add(new Vector4(c.r, c.g, c.b, 1f));
+        mesh.SetUVs(channel, all);
     }
 
     static Texture2D Image(string name)
