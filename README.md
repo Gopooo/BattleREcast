@@ -12,6 +12,23 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 
 <img src="images/main-menu.jpg" width="100%" alt="Main menu of the game">
 
+## New in 1.5.1
+
+- **Multiplayer fixed**: a challenge sent to a friend is no longer cancelled after 30 seconds once it is accepted. You have time to choose your team
+- **The full collection**: with **unlock all**, the collection shows every character and card, with the enemies, the bosses, the relics and **the 32 cards that never came out**
+- **Relief repaired** on some characters (Eruptor, Stealth Elf, Hex...). It is a box in the builder: untick it to keep the original look
+- **More texts recovered**: enemy cards, never released cards, card keywords and online messages. None of them is invented
+
+<img src="images/never-released-cards.jpg" width="100%" alt="Five of the 32 cards that never came out">
+
+<details><summary>See the 32 cards</summary>
+
+<img src="images/never-released-all.jpg" width="100%" alt="The 32 cards that never came out">
+
+</details>
+
+The makers of the game did not finish all of them: about a third have an effect, an animation or an icon missing, and Volatile Arc does nothing. Two still have no known text, Chain Reaction and Dragon's Secret.
+
 ## What works
 
 - Story mode, versus against the computer, collection, decks, packs, daily spin, quests, featured cards, shop
@@ -190,6 +207,8 @@ The server's messages are in French for now.
 **Le plus fidèle possible au jeu d'origine :** les cartes, les personnages, les statistiques, les missions et les images sont ceux du jeu. Le serveur d'origine étant perdu, une partie de ce qu'il envoyait est reconstituée (contenu des packs, certains prix, quêtes du jour…). La liste complète, avec ce qui a été ajouté, est plus haut, en anglais.
 
 **Pourquoi il manque des textes :** le jeu ne contenait pas ses propres textes. Il les téléchargeait depuis le serveur à chaque démarrage, sans en garder de copie. À la fermeture du serveur, ils ont été perdus, sans doute pour toujours. 1 889 sur 3 439 ont été retrouvés pour l'instant. Les autres affichent leur nom interne, par exemple `friends_status_offline` : rien n'est inventé pour boucher le trou. Une vieille vidéo ou une capture du jeu peut permettre d'en retrouver un.
+
+**Nouveau dans la 1.5.1 :** le défi entre amis n'est plus annulé après 30 secondes une fois accepté ; avec **unlock all**, la collection montre toutes les cartes, ennemis, boss, reliques et les 32 cartes jamais sorties comprises ; le relief manquant de certains personnages est réparé (une case à décocher dans le builder pour garder l'aspect d'origine) ; des textes en plus ont été retrouvés.
 
 1. Télécharge `BattlecastBuilder.exe` dans la page Releases et ouvre-le. Pas besoin de Python.
 2. Choisis ton APK et ton OBB (ou seulement ton `.xapk`), puis appuie sur **Build**.
