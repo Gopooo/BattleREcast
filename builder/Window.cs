@@ -70,7 +70,7 @@ namespace BattlecastBuilder
         const string NoIpa = "Adds the real Kaos and the HD graphics, which the Android version does not have";
         readonly FileRow apk, obb, ipa, output, key;
         readonly TextBox server, password;
-        readonly CheckBox pc;
+        readonly CheckBox pc, relief;
         readonly Panel advanced;
         readonly LinkLabel more;
         readonly FlatButton build, folder;
@@ -113,6 +113,9 @@ namespace BattlecastBuilder
             ipa.Path.TextChanged += delegate { CheckIpa(); };
             output.Path.TextChanged += delegate { Refresh2(); };
 
+            relief = new CheckBox { Text = "Repair the missing relief of some characters (not ticked: same as the original game)", Left = Side, Top = y - 4, Width = Wide - 2 * Side, Height = 24, ForeColor = Look.Text, Checked = true };
+            Controls.Add(relief);
+            y += 28;
             more = new LinkLabel { Text = "Advanced options", Left = Side, Top = y, AutoSize = true, LinkColor = Look.Soft, ActiveLinkColor = Look.Text, LinkBehavior = LinkBehavior.HoverUnderline };
             more.LinkClicked += delegate { ShowAdvanced(!advanced.Visible); };
             Controls.Add(more);
@@ -318,6 +321,7 @@ namespace BattlecastBuilder
             apk.Path.ReadOnly = output.Path.ReadOnly = busy;
             ipa.Browse.Enabled = !busy && !pc.Checked; ipa.Path.ReadOnly = !ipa.Browse.Enabled;
             more.Visible = !busy;
+            relief.Enabled = !busy && !pc.Checked && obb.Path.Text.Trim('"', ' ') != "";
             obb.Browse.Enabled = !busy && !pc.Checked; obb.Path.ReadOnly = !obb.Browse.Enabled;
         }
 
@@ -333,6 +337,7 @@ namespace BattlecastBuilder
             {
                 Apk = apk.Path.Text.Trim('"', ' '), Obb = pc.Checked ? null : obb.Path.Text.Trim('"', ' '), Output = target,
                 Ipa = pc.Checked ? null : ipa.Path.Text.Trim('"', ' '),
+                Relief = relief.Checked,
                 Server = pc.Checked ? server.Text.Trim() : null, KeyFile = key.Path.Text.Trim('"', ' '), KeyPassword = password.Text
             };
             var builder = running = new Builder();
@@ -355,12 +360,12 @@ namespace BattlecastBuilder
                 catch (UnauthorizedAccessException e) { trouble = e.Message; }
                 catch (IOException e) { trouble = e.Message; }
                 catch (Exception e) { trouble = "Unexpected problem: " + e; }
-                string report = builder.Report; bool relief = builder.Relief;
-                BeginInvoke((Action)delegate { End(target, trouble, stopped, report, relief); });
+                string report = builder.Report; bool repaired = builder.Relief;
+                BeginInvoke((Action)delegate { End(target, trouble, stopped, report, repaired); });
             }) { IsBackground = true }.Start();
         }
 
-        void End(string target, string trouble, bool stopped, string report, bool relief)
+        void End(string target, string trouble, bool stopped, string report, bool repaired)
         {
             running = null;
             if (stopped) { bar.Value = 0; Say("Stopped. Nothing was changed.", Look.Soft); }
@@ -370,7 +375,7 @@ namespace BattlecastBuilder
                 finished = target; bar.Value = 1; folder.Visible = true;
                 Say(string.Format("Done: {0} ({1} MB). {2}{3}", Path.GetFileName(target), (new FileInfo(target).Length + 500000) / 1000000,
                     report != "" ? report : pc.Checked ? "Install it in BlueStacks." : "Copy it to the phone and open it to install.",
-                    relief ? " Missing relief of some characters repaired." : ""), Look.Green);
+                    repaired ? " Missing relief of some characters repaired." : ""), Look.Green);
             }
             Refresh2();
             if (closeAfter) Close();

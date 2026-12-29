@@ -19,7 +19,7 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 - **Multiplayer**: two people, on the same network or far apart, play a real versus match. Wins, XP and quests count for both
 - **Free Play**: a battle against the computer where you choose the stage, the music, the enemies and their level
 - **All the characters**: with **unlock all**, the enemies and the bosses can be in your team too
-- **Missing relief repaired**: a shader of the original game never compiled, so the relief of some characters (Eruptor, Stealth Elf, Hex...) was in the files but never shown. `BattlecastBuilder.exe` repairs it with the game's own code and textures
+- **Missing relief repaired**: a shader of the original game never compiled, so the relief of some characters (Eruptor, Stealth Elf, Hex...) was in the files but never shown. `BattlecastBuilder.exe` repairs it with the game's own code and textures. Untick the box in the builder to keep the graphics exactly as they were
 - **HD graphics** and **the real Kaos**, if you also have the iPad version of the game (see below)
 - Coins are free. The game can no longer start a real payment
 - Up to 240 fps, set in the game
@@ -37,7 +37,7 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 <img src="images/settings.jpg" width="49%" alt="Settings window with MAX FPS: 240"> <img src="images/free-cam.jpg" width="49%" alt="Free camera above the Air stage">
 <img src="images/debug-menu.jpg" width="49%" alt="The developers' debug menu during a battle"> <img src="images/debug-effects.jpg" width="49%" alt="DEBUG CHEATS: the effects viewer">
 
-Taken in BlueStacks 5, most of them with the HD graphics from the iPad version. Names such as `friend_challenge_timer` are texts that have not been found yet.
+Taken in BlueStacks 5, most of them with the HD graphics from the iPad version. Names such as `friend_challenge_timer` are texts that had not been found yet when these were taken.
 
 ## Install (Android phone or BlueStacks 5)
 
