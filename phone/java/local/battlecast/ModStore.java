@@ -153,9 +153,49 @@ final class ModStore {
         for (File one : all) {
             String name = path + "/" + one.getName();
             if (one.isDirectory()) n += count(one, name, known);
-            else if (!known.contains(name)) n++;
+            else if (!known.contains(name) && allowed(name) && !name.endsWith("/log.txt")) n++;
         }
         return n;
+    }
+
+    private File file(Mod mod, String file) {
+        File waiting = parked(mod.id, file);
+        return waiting.isFile() ? waiting : new File(live(), file);
+    }
+
+    /** Ce que montre l'écran : une image du mod (ou null) et son élément. */
+    static final class Look {
+        File picture;
+        String element = "";
+    }
+
+    Look look(Mod mod) {
+        Look look = new Look();
+        File own = new File(store, mod.id + "/mod.png");
+        if (own.isFile()) look.picture = own;
+        Set<String> files = new java.util.HashSet<String>(mod.files);
+        String sheet = null, image = null, card = null;
+        for (String file : mod.files) {
+            String[] part = file.split("/");
+            if (part.length == 2 && part[0].equals("cards") && file.endsWith(".txt") && sheet == null) sheet = file;
+            if (part.length == 2 && part[0].equals("cards") && file.endsWith(".card") && card == null) card = file;
+            if (image == null && (part.length == 2 && part[0].equals("stages") && file.endsWith(".jpg") || part.length == 3 && part[0].equals("realms") && part[2].equals("banner.png"))) image = file;
+        }
+        try {
+            if (sheet != null) {
+                Map<String, String> info = info(new FileInputStream(file(mod, sheet)));
+                look.element = value(info, "look", value(info, "element", "")).toUpperCase(Locale.ROOT);
+                String picture = "cards/" + value(info, "picture", plain(sheet));
+                for (String end : new String[] {".png", "_power.png", "_deck.png"}) if (image == null && files.contains(picture + end)) image = picture + end;
+                File elsewhere = new File(live(), picture + ".png");          // image partagée avec un autre mod
+                if (image == null && look.picture == null && elsewhere.isFile()) look.picture = elsewhere;
+            }
+            if (image == null && card != null) for (String file : mod.files) if (image == null && file.startsWith("cards/") && file.endsWith(".png")) image = file;
+        } catch (IOException e) {
+            // sans image
+        }
+        if (look.picture == null && image != null) look.picture = file(mod, image);
+        return look;
     }
 
     /** "2 characters, 12 cards, 1 stage" */
@@ -340,8 +380,23 @@ final class ModStore {
     // --- Activer, couper, supprimer -----------------------------------------------------
 
     void set(Mod mod, boolean on) throws IOException {
+        List<Mod> all = list();
+        for (int i = 0; i < all.size(); i++) if (all.get(i).id.equals(mod.id)) all.set(i, mod);
+        set(mod, on, all);
+        if (!on) empty(live());
+    }
+
+    /** Tous les mods, un par un : contrairement à setAll, le choix de chacun change. */
+    void setEach(List<Mod> all, boolean on, Progress progress) throws IOException {
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).on != on) set(all.get(i), on, all);
+            if (progress != null) progress.at((i + 1) * 1000 / all.size());
+        }
+        if (!on) empty(live());
+    }
+
+    private void set(Mod mod, boolean on, List<Mod> all) throws IOException {
         if (on) {
-            List<Mod> all = list();
             for (String file : mod.files) {
                 File mine = parked(mod.id, file), target = new File(live(), file);
                 if (!mine.isFile()) continue;
@@ -362,7 +417,6 @@ final class ModStore {
         }
         mod.on = false;
         save(mod);
-        List<Mod> all = list();
         for (String file : mod.files) {
             File target = new File(live(), file), mine = parked(mod.id, file);
             if (mine.isFile()) continue;                                    // un autre mod avait pris sa place
@@ -373,7 +427,6 @@ final class ModStore {
             File back = parked(next != null ? next.id : BY_HAND, file);
             if (back.isFile()) move(back, target);
         }
-        empty(live());
     }
 
     /** Le mod actif dont le fichier est en place. */
@@ -416,7 +469,7 @@ final class ModStore {
                     : zips ? "This .zip holds other .zip files. Unzip it, then add the ones inside."
                     : "This is not a mod for this game: none of the folders " + join(FOLDERS) + " is inside.");
             Mod mod = new Mod();
-            ZipEntry about = null;
+            ZipEntry about = null, picture = null;
             Set<String> seen = new java.util.HashSet<String>();
             List<ZipEntry> take = new ArrayList<ZipEntry>();
             long total = 0;
@@ -426,6 +479,7 @@ final class ModStore {
                 if (entry.isDirectory() || !name.startsWith(prefix)) continue;
                 name = name.substring(prefix.length());
                 if (name.equalsIgnoreCase("mod.txt")) about = entry;
+                if (name.equalsIgnoreCase("mod.png") && entry.getSize() < 10 << 20) picture = entry;
                 if (!allowed(name)) continue;
                 if (!seen.add(name.toLowerCase(Locale.ROOT))) throw new Refused("This .zip holds the same file twice: " + name);
                 mod.files.add(name);
@@ -459,6 +513,19 @@ final class ModStore {
                             int now = total > 0 ? (int) (done * 1000 / total) : 0;
                             if (progress != null && now != shown) progress.at(shown = now);
                         }
+                    } finally {
+                        out.close();
+                    }
+                } finally {
+                    in.close();
+                }
+            }
+            if (picture != null) {
+                InputStream in = zip.getInputStream(picture);
+                try {
+                    OutputStream out = new FileOutputStream(new File(fresh, "mod.png"));
+                    try {
+                        for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
                     } finally {
                         out.close();
                     }

@@ -104,6 +104,8 @@ version=1.0
 about=One line about it
 ```
 
+A picture named `mod.png` next to it is shown on the mod's card. Without it, the picture of the character is used.
+
 A `.zip` with the same `name` replaces the older version. Only data files are taken: `.txt .json .card .buff .csv .png .jpg .wav .ogg .mp3 .slq .shq .sab .unity3d .bin`.
 
 ### What the folders hold
