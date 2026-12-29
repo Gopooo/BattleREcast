@@ -44,7 +44,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 SAVE_FILE = os.path.join(BASE_DIR, "save.json")
 OPTIONS_FILE = os.path.join(BASE_DIR, "options.json")
-SERVER_VERSION = "1.5.3"
+SERVER_VERSION = "1.5.4"
 
 
 def load_options():
@@ -3052,6 +3052,16 @@ def get_enemy_card_ids():
     """Cartes jouables jamais collectables dans le jeu : ennemis, boss et cartes créées en combat.
     Les types 64 et 128 sont des attaques, pas des cartes de deck."""
     return [d for d in ALL_CARDS if d not in COLLECTABLE_CARDS and CARD_INFO.get(d, {}).get("type") in (1, 2, 4, 512)]
+
+
+def decks_for_game():
+    """Un deck peut contenir une carte que cette version ne connaît pas (sauvegarde d'une version modifiée) : elle n'est pas envoyée au jeu."""
+    known = set(ALL_CHARACTERS)
+    if not known:
+        return DECKS
+    known.update(ALL_CARDS)
+    return [dict(d, **{k: [c for c in d[k] if not isinstance(c, str) or c in known]
+                       for k in ("characters", "cards") if isinstance(d.get(k), list)}) for d in DECKS]
 
 
 # Vrai pendant une restauration : l'ancienne partie ne doit plus rien écrire.
@@ -6382,7 +6392,7 @@ class BattlecastHandler(BaseHTTPRequestHandler):
             # ATTENTION :
             # cette route doit rester un DeckList.
             self.send_json({
-                "decks": DECKS
+                "decks": decks_for_game()
             })
             return
 
