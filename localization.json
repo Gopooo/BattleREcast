@@ -3438,5 +3438,6 @@
   "tooltip_gear_description": "You can play gear on your characters to make them more effective.",
   "tooltip_relic": "Relic",
   "tooltip_relic_description": "Relics are powerful artifacts that benefit your team.",
-  "friend_challenge_timer": "Challenge expires in"
+  "friend_challenge_timer": "Challenge expires in",
+  "friends_status_online": "Online"
 }
