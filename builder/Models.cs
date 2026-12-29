@@ -1,9 +1,10 @@
-// Models of the iPad version, taken from the player's own .ipa and rewritten for Android.
+// Relief(): repairs a shader of the original game. The rest: models of the iPad version, taken from the player's own .ipa and rewritten for Android.
 // Both versions use the same Unity: only the texture compression and the platform number differ.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace BattlecastBuilder
@@ -372,6 +373,79 @@ namespace BattlecastBuilder
             return m.ToArray();
         }
         public int Links { get { return BitConverter.ToInt32(data, links); } }
+
+        string Description { get { return Encoding.UTF8.GetString(data, script + 4, BitConverter.ToInt32(data, script)); } }
+        /// <summary>It did not compile when the game was made: Unity uses its fallback, a simpler shader.</summary>
+        public bool Broken { get { return Description.Contains("had shader errors"); } }
+
+        static string Between(string text, string from, string to, out int start, out int end)
+        {
+            start = text.IndexOf(from, StringComparison.Ordinal); end = text.LastIndexOf(to, StringComparison.Ordinal);
+            if (start < 0 || end < start) throw new InvalidDataException("shader");
+            return text.Substring(start, end - start);
+        }
+
+        /// <summary>This broken shader with the programs of its twin that works, and the light that the twin lacks.
+        /// Everything comes from the game itself: the twin has the same line of light in its programs for slow devices.</summary>
+        public byte[] Repaired(Shading twin)
+        {
+            const string Programs = "Program \"vp\" {", End = "\n }\n}\n";
+            string mine = Description, theirs = twin.Description; int start, end, x, y;
+            theirs = theirs.Substring(theirs.IndexOf("Name \"FORWARD\"", StringComparison.Ordinal));
+            string good = Between(theirs, Programs, End, out x, out y);
+            Between(mine, Programs, End, out start, out end);
+            byte[] text = Encoding.UTF8.GetBytes(mine.Substring(0, start) + good + mine.Substring(end));
+
+            int p = Skip(twin.data, Skip(twin.data, twin.script)), packed = BitConverter.ToInt32(twin.data, p + 4);
+            var b = new byte[BitConverter.ToInt32(twin.data, p)];
+            Lz4.Decode(twin.data, p + 8, packed, b);
+            int count = BitConverter.ToInt32(b, 0), place = 4 + 8 * count, lit = 0;
+            var table = new MemoryStream(); var body = new MemoryStream(); var w = new BinaryWriter(table);
+            w.Write(count);
+            for (int i = 0; i < count; i++)
+            {
+                int from = BitConverter.ToInt32(b, 4 + 8 * i), size = BitConverter.ToInt32(b, 8 + 8 * i), q = from + 24;
+                for (int k = BitConverter.ToInt32(b, from + 20); k > 0; k--) q = Skip(b, q);
+                string code = Encoding.UTF8.GetString(b, q + 4, BitConverter.ToInt32(b, q)); int after = Skip(b, q);
+                var one = new MemoryStream();
+                one.Write(b, from, q - from);
+                if (code.Contains("_BumpMap")) { code = Lit(code); lit++; }
+                byte[] raw = Encoding.UTF8.GetBytes(code);
+                one.Write(BitConverter.GetBytes(raw.Length), 0, 4); one.Write(raw, 0, raw.Length);
+                while (one.Length % 4 != 0) one.WriteByte(0);
+                one.Write(b, after, from + size - after);
+                w.Write(place); w.Write((int)one.Length); place += (int)one.Length;
+                one.WriteTo(body);
+            }
+            if (lit == 0) throw new InvalidDataException("shader");
+            body.WriteTo(table);
+            byte[] all = table.ToArray(), small = Lz4.Encode(all, 0, all.Length);
+
+            var m = new MemoryStream(); var o = new BinaryWriter(m);
+            o.Write(data, 0, script); o.Write(text.Length); o.Write(text);
+            while (m.Length % 4 != 0) o.Write((byte)0);
+            int path = Skip(data, script);
+            o.Write(data, path, Skip(data, path) - path);
+            o.Write(all.Length); o.Write(small.Length); o.Write(small);
+            while (m.Length % 4 != 0) o.Write((byte)0);
+            o.Write(data, links, data.Length - links);
+            return m.ToArray();
+        }
+
+        /// <summary>Adds the light of a character's own parts (lava, eyes...): colour x mask x strength, as in the game's other shaders.</summary>
+        static string Lit(string code)
+        {
+            if (code.Contains("_EmissionLM")) return code;
+            int f = code.IndexOf("#ifdef FRAGMENT", StringComparison.Ordinal);
+            string vertex = code.Substring(0, f), pixel = code.Substring(f);
+            Match read = Regex.Match(pixel, @"(tmpvar_\d+) = texture2D \(_MainTex, \w+\);"), result = Regex.Match(pixel, @"  gl_FragData\[0\] = (\w+);");
+            Match colour = Regex.Match(pixel, @"(tmpvar_\d+) = \(" + read.Groups[1].Value + @" \* _Color\);");
+            const string Colour = "uniform mediump vec4 _Color;";
+            if (!read.Success || !result.Success || !colour.Success || !pixel.Contains(Colour)) throw new InvalidDataException("shader");
+            string r = result.Groups[1].Value, c = colour.Groups[1].Value;
+            pixel = pixel.Insert(result.Index, string.Format("  {0}.xyz = ({0}.xyz + ((({1}.xyz * {1}.w) * _EmissionColor.xyz) * (_ExposureIBL.w * _EmissionLM)));\n", r, c));
+            return vertex + pixel.Replace(Colour, Colour + "\nuniform mediump vec4 _EmissionColor;\nuniform mediump float _EmissionLM;");
+        }
     }
 
     static class Models
@@ -390,6 +464,30 @@ namespace BattlecastBuilder
                     if (!known.TryGetValue(s.Label, out list)) known[s.Label] = list = new List<Shading>();
                     list.Add(s);
                 }
+        }
+
+        const string BrokenRelief = "Custom/Character/Self-Illumin Bumped Specular IBL(BHS)", GoodRelief = "Custom/Character/Bumped Specular IBL(BHS)";
+
+        /// <summary>The game's common file, with the shader repaired that draws the relief of some characters (Eruptor, Hex, Stealth Elf...).
+        /// It was already broken in the original game: their relief is in the files, but was never shown. null when there is nothing to repair.</summary>
+        public static byte[] Relief(byte[] android)
+        {
+            var bundle = new Bundle(android); bool done = false;
+            for (int f = 0; f < bundle.Files; f++)
+            {
+                Assets assets = bundle.Open(f); Assets.Item broken = null; Shading bad = null, good = null;
+                foreach (Assets.Item i in assets.Items)
+                {
+                    if (i.Class != Shading.Class) continue;
+                    var s = new Shading(i.Data);
+                    if (s.Label == BrokenRelief && s.Broken) { broken = i; bad = s; }
+                    else if (s.Label == GoodRelief && !s.Broken) good = s;
+                }
+                if (broken == null || good == null) continue;
+                broken.Data = bad.Repaired(good);
+                bundle.Set(f, assets.Save()); done = true;
+            }
+            return done ? bundle.Save() : null;
         }
 
         /// <summary>A model or a scene that Android does not have like this. Every texture is converted; shaders are replaced by

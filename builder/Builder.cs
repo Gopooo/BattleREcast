@@ -82,7 +82,7 @@ namespace BattlecastBuilder
             catch (UnauthorizedAccessException e) { return e.Message; }
         }
 
-        const string AppleData = "/Data/Raw/AssetBundles/", AndroidData = "assets/AssetBundles/", People = "battlemode/characters/", Scenes = "scenes/";
+        const string AppleData = "/Data/Raw/AssetBundles/", AndroidData = "assets/AssetBundles/", Common = "shared_assets.sab", People = "battlemode/characters/", Scenes = "scenes/";
 
         /// <summary>The path of a graphics file of the iPad version, such as "scenes/air.shq". null for anything else.</summary>
         static string ApplePath(ZipItem item)
@@ -112,8 +112,38 @@ namespace BattlecastBuilder
         /// <summary>What the iPad version gave, in one sentence. Empty when it was not used.</summary>
         public string Report = "";
 
+        /// <summary>true when the relief of some characters could be repaired.</summary>
+        public bool Relief;
+
         /// <summary>Name and content of the files for the start screen, which puts them where the game looks first.</summary>
-        IEnumerable<KeyValuePair<string, byte[]>> AppleFiles(ZipSource ipa, ZipSource game, ICollection<string> replaced)
+        /// <param name="ipa">null without the iPad version: only the repaired file.</param>
+        IEnumerable<KeyValuePair<string, byte[]>> BetterFiles(ZipSource ipa, ZipSource game, ICollection<string> replaced)
+        {
+            var list = new StringBuilder();
+            byte[] common = null; ZipItem shared = game.Find(AndroidData + Common);
+            // Without this repair the game is the same as in 2016: never a reason to stop.
+            if (shared != null) try { common = Models.Relief(ZipSource.Unpack(shared, game.Raw(shared))); }
+                catch (OutOfMemoryException) { }
+                catch (InvalidDataException) { }
+                catch (ArgumentException) { }
+                catch (IndexOutOfRangeException) { }
+            Relief = common != null;
+            if (common != null)
+            {
+                Entry(list, common, Common);
+                yield return new KeyValuePair<string, byte[]>("models/" + Common, common);
+            }
+            if (ipa != null) foreach (var f in AppleFiles(ipa, game, replaced, list)) yield return f;
+            if (list.Length > 0) yield return new KeyValuePair<string, byte[]>("models.txt", Encoding.UTF8.GetBytes(list.ToString()));
+        }
+
+        /// <summary>One line of models.txt.</summary>
+        static void Entry(StringBuilder list, byte[] data, string path)
+        {
+            list.Append(Crc32.Of(data).ToString("x8")).Append(' ').Append(data.Length).Append(' ').Append(path).Append('\n');
+        }
+
+        IEnumerable<KeyValuePair<string, byte[]>> AppleFiles(ZipSource ipa, ZipSource game, ICollection<string> replaced, StringBuilder list)
         {
             Func<string, byte[]> mine = path =>
             {
@@ -122,11 +152,11 @@ namespace BattlecastBuilder
             };
             var shaders = new Dictionary<string, List<Shading>>();
             foreach (string path in new[] { "battlemode/vfx.sab", "ar/objects" }) if (game.Has(AndroidData + path)) Models.Learn(shaders, mine(path));
-            var list = new StringBuilder(); int people = 0, scenes = 0, failed = 0; bool kaos = false;
+            int before = list.Length, people = 0, scenes = 0, failed = 0; bool kaos = false;
             foreach (ZipItem item in ipa.Items)
             {
                 string path = ApplePath(item);
-                if (path == null) continue;
+                if (path == null || path == Common) continue;
                 bool hq = path.EndsWith(".shq", StringComparison.Ordinal), scene = hq && path.StartsWith(Scenes, StringComparison.Ordinal);
                 string android = hq ? path.Substring(0, path.Length - 4) + ".slq" : path;
                 byte[] data = null, old = mine(android);
@@ -165,15 +195,14 @@ namespace BattlecastBuilder
                 if (scene) scenes++;
                 else if (path == People + "kaos.shq") kaos = true;
                 else if (hq) people++;
-                list.Append(Crc32.Of(data).ToString("x8")).Append(' ').Append(data.Length).Append(' ').Append(android).Append('\n');
+                Entry(list, data, android);
                 // The Android file is not needed any more: for a scene, the one with less in it.
                 replaced.Add(AndroidData + (hq ? path.Substring(0, path.Length - 4) + ".slq" : android));
                 yield return new KeyValuePair<string, byte[]>("models/" + android, data);
             }
-            if (list.Length == 0) throw new BuildException("The iPad version could not be read.");
+            if (list.Length == before) throw new BuildException("The iPad version could not be read.");
             Report = string.Format("From the iPad version: {0}, {1} characters, {2} scenes, and the menus, cards and effects in HD.{3}",
                 kaos ? "the real Kaos" : "no Kaos", people, scenes, failed > 0 ? " " + failed + " kept as they are." : "");
-            yield return new KeyValuePair<string, byte[]>("models.txt", Encoding.UTF8.GetBytes(list.ToString()));
         }
 
         /// <summary>Unity only accepts the data file whose end has the fingerprint written in this file of the APK.</summary>
@@ -240,11 +269,12 @@ namespace BattlecastBuilder
                 if (used != null && string.Equals(Path.GetFullPath(used), output, StringComparison.OrdinalIgnoreCase))
                     throw new BuildException("The new APK must not replace one of the original files. Choose another name.");
             string obbName; long obbSize = 0, apkSize = 0; uint? obbCrc;
-            if (obb != null) Chosen.Obb(obb, out obbName, out obbSize, out obbCrc).Dispose();
+            bool packed = false;        // compressed inside an .xapk: unpacked for a moment
+            if (obb != null) using (Stream data = Chosen.Obb(obb, out obbName, out obbSize, out obbCrc)) packed = !data.CanSeek;
             using (ZipSource zip = Chosen.Apk(r.Apk)) foreach (ZipItem i in zip.Items) apkSize += i.Packed;
             long appleSize = 0;
             if (ipa != null) using (ZipSource zip = Chosen.Ipa(ipa)) foreach (ZipItem i in zip.Items) if (ApplePath(i) != null) appleSize += i.Size;
-            long needed = apkSize + obbSize + (20L << 20) + (ipa == null ? 0 : appleSize * 2 + obbSize);
+            long needed = apkSize + obbSize + (20L << 20) + (ipa != null ? appleSize * 2 + obbSize : packed ? obbSize : 0);
             try
             {
                 long free = new DriveInfo(Path.GetPathRoot(output)).AvailableFreeSpace;
@@ -315,19 +345,13 @@ namespace BattlecastBuilder
                             Step(item.Size / 2);
                         }
                     }
-                    if (obb != null && ipa == null)
-                    {
-                        Stage("Adding the game data");
-                        using (Stream data = Chosen.Obb(obb, out obbName, out obbSize, out obbCrc))
-                            digests.Add(new KeyValuePair<string, byte[]>(GameData, target.AddFile(GameData, data, obbSize, obbCrc, Step)));
-                    }
-                    if (ipa != null)
+                    if (obb != null)
                     {
                         Stage("Reading the game data");
                         Stream data = Chosen.Obb(obb, out obbName, out obbSize, out obbCrc);
                         FileStream copy = null; uint crc = 0;
-                        if (!data.CanSeek) copy = File.Create(unpacked = output + ".data.part");     // compressed inside an .xapk: unpacked for a moment
-                        if (copy != null || obbCrc != null)
+                        if (!data.CanSeek) copy = File.Create(unpacked = output + ".data.part");
+                        if (copy != null || ipa != null && obbCrc != null)
                         {
                             var block = new byte[1 << 20]; long done = 0;
                             for (int n; (n = data.Read(block, 0, block.Length)) > 0; done += n)
@@ -342,23 +366,23 @@ namespace BattlecastBuilder
                         using (var game = new ZipSource(data))
                         {
                             var replaced = new HashSet<string>();
-                            Stage("Converting the iPad version");
-                            using (var apple = Chosen.Ipa(ipa))
-                                foreach (var f in AppleFiles(apple, game, replaced))
+                            Stage(ipa != null ? "Converting the iPad version" : "Repairing the graphics");
+                            using (ZipSource apple = ipa == null ? null : Chosen.Ipa(ipa))
+                                foreach (var f in BetterFiles(apple, game, replaced))
                                 {
                                     string name = "assets/battlecast/" + f.Key;
                                     target.Add(name, f.Value);
                                     digests.Add(new KeyValuePair<string, byte[]>(name, Sha(f.Value)));
                                 }
                             Stage("Adding the game data");
-                            string settings = source.Has(Settings) ? Encoding.UTF8.GetString(source.Read(Settings)) : "", key0 = Fingerprint(data);
-                            if (settings.Contains(key0))
+                            string settings = ipa != null && source.Has(Settings) ? Encoding.UTF8.GetString(source.Read(Settings)) : "", key0 = Fingerprint(data);
+                            if (ipa != null && settings.Contains(key0))
                             {
                                 data = game.Without(replaced);
                                 settings = settings.Replace(key0, Fingerprint(data));
                             }
                             data.Position = 0;
-                            digests.Add(new KeyValuePair<string, byte[]>(GameData, target.AddFile(GameData, data, data.Length, null, Step)));
+                            digests.Add(new KeyValuePair<string, byte[]>(GameData, target.AddFile(GameData, data, data.Length, ipa == null && copy == null ? obbCrc : null, Step)));
                             if (settings != "")
                             {
                                 byte[] text = Encoding.UTF8.GetBytes(settings);

@@ -19,6 +19,7 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 - **Multiplayer**: two people, on the same network or far apart, play a real versus match. Wins, XP and quests count for both
 - **Free Play**: a battle against the computer where you choose the stage, the music, the enemies and their level
 - **All the characters**: with **unlock all**, the enemies and the bosses can be in your team too
+- **Missing relief repaired**: a shader of the original game never compiled, so the relief of some characters (Eruptor, Stealth Elf, Hex...) was in the files but never shown. `BattlecastBuilder.exe` repairs it with the game's own code and textures
 - **HD graphics** and **the real Kaos**, if you also have the iPad version of the game (see below)
 - Coins are free. The game can no longer start a real payment
 - Up to 240 fps, set in the game
