@@ -4,7 +4,7 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 
 **As faithful to the original as possible.** The cards, characters, statistics, missions and pictures are those of the game. The original server was lost, so part of what it sent had to be rebuilt, such as the odds in packs, some prices and the daily quests. [Here is the full list](#what-is-original-and-what-is-rebuilt), with everything that was added.
 
-**Why some texts are missing.** The game did not contain its own texts. It downloaded them from the server each time it started, and kept no copy. When the server closed, they were lost, probably for good. 1,866 of 3,441 have been recovered so far. The others show their internal name, such as `friends_status_offline`: nothing is invented to fill the gap. An old video or screenshot of the game can bring one back.
+**Why some texts are missing.** The game did not contain its own texts. It downloaded them from the server each time it started, and kept no copy. When the server closed, they were lost, probably for good. 1,879 of 3,441 have been recovered so far. The others show their internal name, such as `friends_status_offline`: nothing is invented to fill the gap. An old video or screenshot of the game can bring one back.
 
 **No game file is included.** You need your own copy of the original game: the 1.4.1187 APK and its OBB file. Please do not ask for them here.
 
@@ -18,7 +18,7 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 - **On a phone without a PC**: the server is inside the game
 - **Multiplayer**: two people, on the same network or far apart, play a real versus match. Wins, XP and quests count for both
 - **Free Play**: a battle against the computer where you choose the stage, the music, the enemies and their level
-- **All the characters**: with **unlock all**, the enemies and the bosses can be in your team too
+- **All the characters**: with **unlock all**, the enemies and the bosses can be in your team too, and the collection shows them with every card, even the ones that were never given out
 - **Missing relief repaired**: a shader of the original game never compiled, so the relief of some characters (Eruptor, Stealth Elf, Hex...) was in the files but never shown. `BattlecastBuilder.exe` repairs it with the game's own code and textures. Untick the box in the builder to keep the graphics exactly as they were
 - **HD graphics** and **the real Kaos**, if you also have the iPad version of the game (see below)
 - Coins are free. The game can no longer start a real payment
@@ -118,7 +118,7 @@ These three buttons used to open web pages that no longer exist.
 |---|---|
 | **MAX FPS** | 30, 60, 90, 120, 144, 165 or 240 |
 | **VUFORIA KEY** | Paste your own key to scan real cards |
-| **MORE OPTIONS** | Your name and friend code, VS against a friend, backups, new game, and **unlock all**: every card and mission, and you can put the enemies and bosses in your team (Kaos is in the Magic tab) |
+| **MORE OPTIONS** | Your name and friend code, VS against a friend, backups, new game, and **unlock all**: every card and mission, enemies and never released cards included, and you can put the enemies and bosses in your team (Kaos is in the Magic tab) |
 
 If you use the server on the PC, you can also open the last two in your browser: `http://localhost:8000/vuforia` and `http://localhost:8000/options`.
 
@@ -153,7 +153,7 @@ The licence key shipped with the game was cancelled. Create a free Basic licence
 
 The game itself is original. The server was lost, so its answers had to be rebuilt.
 
-- **Texts:** the 1,866 that were recovered come from what is left in the game's files, videos, screenshots, the wiki and other fans. The texts of many enemy cards were read on the card pictures of [battlecastcards.netlify.app](https://battlecastcards.netlify.app/enemies), a website by Legends of Skylands.
+- **Texts:** the 1,879 that were recovered come from what is left in the game's files, videos, screenshots, the wiki and other fans. The texts of many enemy cards were read on the card pictures of [battlecastcards.netlify.app](https://battlecastcards.netlify.app/enemies), a website by Legends of Skylands.
 - **Rebuilt, because it came from the server:** XP per match, the Skylanders Level, some level-up prices, the content and the odds of packs, the prizes of the daily spin, the cards on sale each day, the magic ticket meter, the daily coins and the time to answer a challenge. They are based on what could be observed, and estimated where nothing was found.
 - **Daily quests:** their kinds come from the game. Their wording, goals and rewards are rebuilt.
 - **Free Play:** the game's files contain an unfinished mode with this name. Its settings window, its picture (made from the game's own pictures, on your device) and the choice of the enemies are new.
@@ -189,7 +189,7 @@ The server's messages are in French for now.
 
 **Le plus fidèle possible au jeu d'origine :** les cartes, les personnages, les statistiques, les missions et les images sont ceux du jeu. Le serveur d'origine étant perdu, une partie de ce qu'il envoyait est reconstituée (contenu des packs, certains prix, quêtes du jour…). La liste complète, avec ce qui a été ajouté, est plus haut, en anglais.
 
-**Pourquoi il manque des textes :** le jeu ne contenait pas ses propres textes. Il les téléchargeait depuis le serveur à chaque démarrage, sans en garder de copie. À la fermeture du serveur, ils ont été perdus, sans doute pour toujours. 1 866 sur 3 441 ont été retrouvés pour l'instant. Les autres affichent leur nom interne, par exemple `friends_status_offline` : rien n'est inventé pour boucher le trou. Une vieille vidéo ou une capture du jeu peut permettre d'en retrouver un.
+**Pourquoi il manque des textes :** le jeu ne contenait pas ses propres textes. Il les téléchargeait depuis le serveur à chaque démarrage, sans en garder de copie. À la fermeture du serveur, ils ont été perdus, sans doute pour toujours. 1 879 sur 3 441 ont été retrouvés pour l'instant. Les autres affichent leur nom interne, par exemple `friends_status_offline` : rien n'est inventé pour boucher le trou. Une vieille vidéo ou une capture du jeu peut permettre d'en retrouver un.
 
 1. Télécharge `BattlecastBuilder.exe` dans la page Releases et ouvre-le. Pas besoin de Python.
 2. Choisis ton APK et ton OBB (ou seulement ton `.xapk`), puis appuie sur **Build**.

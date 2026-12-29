@@ -3049,10 +3049,9 @@ def set_player_name(text):
 
 
 def get_enemy_card_ids():
-    """Cartes jouables propres aux ennemis et aux boss, jamais collectables dans le jeu.
-    Les types 64 et 128 sont leurs attaques, pas des cartes de deck."""
-    return [d for d in ALL_CARDS if d not in COLLECTABLE_CARDS
-            and CARD_INFO.get(d, {}).get("limited") and CARD_INFO[d].get("type") in (1, 2, 4, 512)]
+    """Cartes jouables jamais collectables dans le jeu : ennemis, boss et cartes créées en combat.
+    Les types 64 et 128 sont des attaques, pas des cartes de deck."""
+    return [d for d in ALL_CARDS if d not in COLLECTABLE_CARDS and CARD_INFO.get(d, {}).get("type") in (1, 2, 4, 512)]
 
 
 # Vrai pendant une restauration : l'ancienne partie ne doit plus rien écrire.
