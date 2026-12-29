@@ -15,6 +15,8 @@ namespace BattlecastBuilder
         public string Ipa;
         /// <summary>null: the server goes inside the game. Otherwise the address of a PC that runs server.py.</summary>
         public string Server;
+        /// <summary>Repair the relief that the original game never showed. false: graphics as they were in 2016.</summary>
+        public bool Relief = true;
     }
 
     class Builder
@@ -117,12 +119,12 @@ namespace BattlecastBuilder
 
         /// <summary>Name and content of the files for the start screen, which puts them where the game looks first.</summary>
         /// <param name="ipa">null without the iPad version: only the repaired file.</param>
-        IEnumerable<KeyValuePair<string, byte[]>> BetterFiles(ZipSource ipa, ZipSource game, ICollection<string> replaced)
+        IEnumerable<KeyValuePair<string, byte[]>> BetterFiles(ZipSource ipa, ZipSource game, ICollection<string> replaced, bool repair)
         {
             var list = new StringBuilder();
             byte[] common = null; ZipItem shared = game.Find(AndroidData + Common);
             // Without this repair the game is the same as in 2016: never a reason to stop.
-            if (shared != null) try { common = Models.Relief(ZipSource.Unpack(shared, game.Raw(shared))); }
+            if (repair && shared != null) try { common = Models.Relief(ZipSource.Unpack(shared, game.Raw(shared))); }
                 catch (OutOfMemoryException) { }
                 catch (InvalidDataException) { }
                 catch (ArgumentException) { }
@@ -366,9 +368,9 @@ namespace BattlecastBuilder
                         using (var game = new ZipSource(data))
                         {
                             var replaced = new HashSet<string>();
-                            Stage(ipa != null ? "Converting the iPad version" : "Repairing the graphics");
+                            if (ipa != null || r.Relief) Stage(ipa != null ? "Converting the iPad version" : "Repairing the graphics");
                             using (ZipSource apple = ipa == null ? null : Chosen.Ipa(ipa))
-                                foreach (var f in BetterFiles(apple, game, replaced))
+                                foreach (var f in BetterFiles(apple, game, replaced, r.Relief))
                                 {
                                     string name = "assets/battlecast/" + f.Key;
                                     target.Add(name, f.Value);
