@@ -1791,7 +1791,7 @@
   "forkedlightning_name": "FORKED LIGHTNING",
   "fortunetelling_desc": "View three spells from your deck. Gain one of them.",
   "fortunetelling_name": "FORTUNE TELLING",
-  "friend_challenge_title": "CHALLENGE!",
+  "friend_challenge_title": "Challenge",
   "friends_add_prompt_title": "Add a Friend",
   "fuelforthefire_desc": "Gain 4 energy.",
   "fuelforthefire_name": "FUEL FOR THE FIRE",
@@ -3437,5 +3437,6 @@
   "tooltip_gear": "Gear",
   "tooltip_gear_description": "You can play gear on your characters to make them more effective.",
   "tooltip_relic": "Relic",
-  "tooltip_relic_description": "Relics are powerful artifacts that benefit your team."
+  "tooltip_relic_description": "Relics are powerful artifacts that benefit your team.",
+  "friend_challenge_timer": "Challenge expires in"
 }
