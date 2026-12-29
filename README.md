@@ -12,6 +12,10 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 
 <img src="images/main-menu.jpg" width="100%" alt="Main menu of the game">
 
+## New in 1.5.2
+
+- **Random colours repaired**: on some phones and PCs, the wings of Whirlwind and some weapons, such as the knives of Stealth Elf, were covered with random colours. The original game read a colour that it never set. The builder now sets it
+
 ## New in 1.5.1
 
 - **Multiplayer fixed**: a challenge sent to a friend is no longer cancelled after 30 seconds once it is accepted. You have time to choose your team
@@ -207,6 +211,8 @@ The server's messages are in French for now.
 **Le plus fidèle possible au jeu d'origine :** les cartes, les personnages, les statistiques, les missions et les images sont ceux du jeu. Le serveur d'origine étant perdu, une partie de ce qu'il envoyait est reconstituée (contenu des packs, certains prix, quêtes du jour…). La liste complète, avec ce qui a été ajouté, est plus haut, en anglais.
 
 **Pourquoi il manque des textes :** le jeu ne contenait pas ses propres textes. Il les téléchargeait depuis le serveur à chaque démarrage, sans en garder de copie. À la fermeture du serveur, ils ont été perdus, sans doute pour toujours. 1 889 sur 3 439 ont été retrouvés pour l'instant. Les autres affichent leur nom interne, par exemple `friends_status_offline` : rien n'est inventé pour boucher le trou. Une vieille vidéo ou une capture du jeu peut permettre d'en retrouver un.
+
+**Nouveau dans la 1.5.2 :** les couleurs bizarres sur les ailes de Whirlwind et sur certaines armes (couteaux de Stealth Elf...) sont réparées. C'était une erreur du jeu d'origine, visible seulement sur certains téléphones et PC.
 
 **Nouveau dans la 1.5.1 :** le défi entre amis n'est plus annulé après 30 secondes une fois accepté ; avec **unlock all**, la collection montre toutes les cartes, ennemis, boss, reliques et les 32 cartes jamais sorties comprises ; le relief manquant de certains personnages est réparé (une case à décocher dans le builder pour garder l'aspect d'origine) ; des textes en plus ont été retrouvés.
 
