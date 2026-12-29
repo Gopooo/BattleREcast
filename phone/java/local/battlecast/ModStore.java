@@ -1,0 +1,463 @@
+package local.battlecast;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/**
+ * Les mods du joueur. Le jeu ne connaît qu'un dossier, "mods". Chaque mod garde ici la liste de ses fichiers
+ * (mods_store/<id>/files.txt) : un mod actif a ses fichiers dans "mods", un mod coupé les a dans mods_store/<id>/files.
+ * Rien n'est copié deux fois, tout se fait en renommant. Quand deux mods ont le même fichier, le dernier activé gagne ;
+ * celui de l'autre attend et revient tout seul. Ce que le joueur a mis à la main dans "mods" n'est jamais perdu.
+ * "mods_off" : tous les mods sont coupés d'un coup, le jeu est celui d'origine.
+ */
+final class ModStore {
+    static final String[] FOLDERS = {"cards", "battlemode", "sounds", "music", "stages", "realms"};
+    private static final String[] TYPES = {"txt", "json", "card", "buff", "csv", "png", "jpg", "wav", "ogg", "mp3", "slq", "shq", "sab", "unity3d", "bin"};
+    private static final int MOST_FILES = 20000;
+    private static final long BIGGEST = 4L << 30;
+    private static final String BY_HAND = "_by_hand";
+
+    static final class Mod {
+        String id, name, author = "", version = "", about = "";
+        boolean on;
+        long order;
+        final List<String> files = new ArrayList<String>();
+    }
+
+    interface Progress {
+        void at(int permille);
+    }
+
+    /** Problème expliqué au joueur. */
+    static final class Refused extends IOException {
+        Refused(String why) {
+            super(why);
+        }
+    }
+
+    private final File root, store;
+
+    ModStore(File root) {
+        this.root = root;
+        store = new File(root, "mods_store");
+    }
+
+    private File onFolder() { return new File(root, "mods"); }
+    private File offFolder() { return new File(root, "mods_off"); }
+    private File live() { return offFolder().isDirectory() ? offFolder() : onFolder(); }
+    private File parked(String id, String file) { return new File(store, id + "/files/" + file); }
+
+    // --- Tout couper --------------------------------------------------------------------
+
+    boolean allOn() { return !offFolder().isDirectory(); }
+
+    void setAll(boolean on) throws IOException {
+        if (on == allOn()) return;
+        File from = on ? offFolder() : onFolder(), to = on ? onFolder() : offFolder();
+        if (on && to.exists()) {                        // un dossier "mods" recréé entre-temps : ses fichiers passent devant
+            merge(to, from);
+            remove(to);
+        }
+        if (!from.isDirectory() && !from.mkdirs()) throw new IOException("cannot create " + from);
+        if (!from.renameTo(to)) throw new IOException("cannot rename " + from);
+    }
+
+    private static void merge(File from, File to) throws IOException {
+        File[] all = from.listFiles();
+        if (all == null) return;
+        for (File one : all) {
+            File target = new File(to, one.getName());
+            if (one.isDirectory()) merge(one, target);
+            else move(one, target);
+        }
+    }
+
+    // --- Liste --------------------------------------------------------------------------
+
+    List<Mod> list() {
+        List<Mod> mods = new ArrayList<Mod>();
+        File[] all = store.listFiles();
+        if (all != null) for (File folder : all) {
+            Mod mod = load(folder.getName());
+            if (mod != null) mods.add(mod);
+        }
+        Collections.sort(mods, new Comparator<Mod>() {
+            @Override public int compare(Mod a, Mod b) {
+                return a.name.compareToIgnoreCase(b.name);
+            }
+        });
+        return mods;
+    }
+
+    private Mod load(String id) {
+        File folder = new File(store, id);
+        if (id.equals(BY_HAND) || !new File(folder, "files.txt").isFile()) return null;
+        try {
+            Map<String, String> info = info(new FileInputStream(new File(folder, "info.txt")));
+            Mod mod = new Mod();
+            mod.id = id;
+            mod.name = value(info, "name", id);
+            mod.author = value(info, "author", "");
+            mod.version = value(info, "version", "");
+            mod.about = value(info, "about", "");
+            mod.on = "1".equals(info.get("on"));
+            mod.order = Long.parseLong(value(info, "order", "0"));
+            mod.files.addAll(lines(new FileInputStream(new File(folder, "files.txt"))));
+            return mod;
+        } catch (IOException e) {
+            return null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private void save(Mod mod) throws IOException {
+        write(new File(store, mod.id + "/info.txt"), "name=" + mod.name + "\nauthor=" + mod.author + "\nversion=" + mod.version
+                + "\nabout=" + mod.about + "\non=" + (mod.on ? "1" : "0") + "\norder=" + mod.order + "\n");
+    }
+
+    /** Fichiers mis à la main dans le dossier, qui n'appartiennent à aucun mod. */
+    int byHand() {
+        Set<String> known = new java.util.HashSet<String>();
+        for (Mod mod : list()) if (mod.on) known.addAll(mod.files);
+        int count = 0;
+        for (String folder : FOLDERS) count += count(new File(live(), folder), folder, known);
+        return count;
+    }
+
+    private static int count(File folder, String path, Set<String> known) {
+        File[] all = folder.listFiles();
+        if (all == null) return 0;
+        int n = 0;
+        for (File one : all) {
+            String name = path + "/" + one.getName();
+            if (one.isDirectory()) n += count(one, name, known);
+            else if (!known.contains(name)) n++;
+        }
+        return n;
+    }
+
+    /** "2 characters, 12 cards, 1 stage" */
+    static String contents(Mod mod) {
+        int characters = 0, cards = 0, stages = 0, music = 0;
+        Set<String> realms = new TreeSet<String>();
+        for (String file : mod.files) {
+            String name = file.toLowerCase(Locale.ROOT);
+            String[] part = name.split("/");
+            if (part.length == 2 && part[0].equals("cards") && name.endsWith(".txt")) characters++;
+            if (part.length == 2 && part[0].equals("cards") && name.endsWith(".card")) cards++;
+            if (part.length == 2 && part[0].equals("stages") && name.endsWith(".txt")) stages++;
+            if (part.length == 2 && part[0].equals("music") && name.endsWith(".ogg")) music++;
+            if (part.length > 2 && part[0].equals("realms")) realms.add(part[1]);
+        }
+        StringBuilder text = new StringBuilder();
+        add(text, characters, "character");
+        add(text, cards, "card");
+        add(text, stages, "stage");
+        add(text, realms.size(), "realm");
+        add(text, music, "music track");
+        if (text.length() == 0) add(text, mod.files.size(), "file");
+        return text.toString();
+    }
+
+    private static void add(StringBuilder text, int count, String what) {
+        if (count > 0) text.append(text.length() > 0 ? ", " : "").append(count).append(' ').append(what).append(count > 1 ? "s" : "");
+    }
+
+    /** Noms des autres mods actifs qui ont un fichier en commun. */
+    List<String> shares(Mod mod, List<Mod> all) {
+        Set<String> mine = new java.util.HashSet<String>(mod.files), names = new LinkedHashSet<String>();
+        if (mod.on) for (Mod other : all) {
+            if (other.on && !other.id.equals(mod.id)) for (String file : other.files) if (mine.contains(file)) {
+                names.add(other.name);
+                break;
+            }
+        }
+        return new ArrayList<String>(names);
+    }
+
+    // --- Activer, couper, supprimer -----------------------------------------------------
+
+    void set(Mod mod, boolean on) throws IOException {
+        if (on) {
+            List<Mod> all = list();
+            for (String file : mod.files) {
+                File mine = parked(mod.id, file), target = new File(live(), file);
+                if (!mine.isFile()) continue;
+                if (target.isFile()) {
+                    Mod owner = owner(file, mod, all);
+                    if (owner != null) move(target, parked(owner.id, file));
+                    else if (same(target, mine)) target.delete();           // le même, copié à la main avant : il devient celui du mod
+                    else move(target, parked(BY_HAND, file));
+                }
+                move(mine, target);
+            }
+            long last = 0;
+            for (Mod other : all) last = Math.max(last, other.order);
+            mod.order = last + 1;
+            mod.on = true;
+            save(mod);
+            return;
+        }
+        mod.on = false;
+        save(mod);
+        List<Mod> all = list();
+        for (String file : mod.files) {
+            File target = new File(live(), file), mine = parked(mod.id, file);
+            if (mine.isFile()) continue;                                    // un autre mod avait pris sa place
+            if (target.isFile()) move(target, mine);
+            Mod next = null;
+            for (Mod other : all)
+                if (other.on && !other.id.equals(mod.id) && parked(other.id, file).isFile() && (next == null || other.order > next.order)) next = other;
+            File back = parked(next != null ? next.id : BY_HAND, file);
+            if (back.isFile()) move(back, target);
+        }
+        empty(live());
+    }
+
+    /** Le mod actif dont le fichier est en place. */
+    private Mod owner(String file, Mod except, List<Mod> all) {
+        for (Mod other : all)
+            if (other.on && !other.id.equals(except.id) && !parked(other.id, file).isFile() && other.files.contains(file)) return other;
+        return null;
+    }
+
+    void delete(Mod mod) throws IOException {
+        if (mod.on) set(mod, false);
+        remove(new File(store, mod.id));
+    }
+
+    // --- Ajouter ------------------------------------------------------------------------
+
+    /** Installe un .zip et l'active. Le même mod (même nom) est remplacé. */
+    Mod install(File file, String fileName, Progress progress) throws IOException {
+        ZipFile zip;
+        try {
+            zip = new ZipFile(file);
+        } catch (IOException e) {
+            throw new Refused("This file is not a .zip, or its download is not complete.");
+        } catch (IllegalArgumentException e) {
+            throw new Refused("This .zip has file names that cannot be read. Make it again with plain letters.");
+        }
+        File fresh = new File(store, "_new");
+        try {
+            remove(fresh);
+            String prefix = null;
+            boolean zips = false, any = false;
+            for (Enumeration<? extends ZipEntry> e = zip.entries(); e.hasMoreElements(); ) {
+                String name = e.nextElement().getName().replace('\\', '/');
+                any = true;
+                if (name.toLowerCase(Locale.ROOT).endsWith(".zip")) zips = true;
+                String before = before(name);
+                if (before != null && (prefix == null || before.length() < prefix.length())) prefix = before;
+            }
+            if (prefix == null) throw new Refused(!any ? "This .zip is empty."
+                    : zips ? "This .zip holds other .zip files. Unzip it, then add the ones inside."
+                    : "This is not a mod for this game: none of the folders " + join(FOLDERS) + " is inside.");
+            Mod mod = new Mod();
+            ZipEntry about = null;
+            Set<String> seen = new java.util.HashSet<String>();
+            List<ZipEntry> take = new ArrayList<ZipEntry>();
+            long total = 0;
+            for (Enumeration<? extends ZipEntry> e = zip.entries(); e.hasMoreElements(); ) {
+                ZipEntry entry = e.nextElement();
+                String name = entry.getName().replace('\\', '/');
+                if (entry.isDirectory() || !name.startsWith(prefix)) continue;
+                name = name.substring(prefix.length());
+                if (name.equalsIgnoreCase("mod.txt")) about = entry;
+                if (!allowed(name)) continue;
+                if (!seen.add(name.toLowerCase(Locale.ROOT))) throw new Refused("This .zip holds the same file twice: " + name);
+                mod.files.add(name);
+                take.add(entry);
+                total += Math.max(entry.getSize(), 0);
+            }
+            if (take.isEmpty()) throw new Refused("There is no file for the game in this .zip.");
+            if (take.size() > MOST_FILES || total > BIGGEST) throw new Refused("This mod is too big.");
+            if (!fresh.mkdirs()) throw new IOException("cannot create " + fresh);
+            if (fresh.getUsableSpace() < total + (20L << 20)) throw new Refused("Not enough free space: " + (total >> 20) + " MB needed.");
+            Map<String, String> info = about == null ? new HashMap<String, String>() : info(zip.getInputStream(about));
+            String plain = fileName == null ? "" : fileName.replaceAll("(?i)\\.zip$", "").replaceAll("\\s*\\(\\d+\\)$", "").replace('_', ' ').trim();
+            mod.name = value(info, "name", plain.length() > 0 ? plain : "Mod");
+            mod.author = value(info, "author", "");
+            mod.version = value(info, "version", "");
+            mod.about = value(info, "about", "");
+            mod.id = id(mod.name);
+            byte[] buffer = new byte[1 << 16];
+            long done = 0;
+            int shown = -1;
+            for (int i = 0; i < take.size(); i++) {
+                File target = new File(fresh, "files/" + mod.files.get(i));
+                folder(target.getParentFile());
+                InputStream in = zip.getInputStream(take.get(i));
+                try {
+                    OutputStream out = new FileOutputStream(target);
+                    try {
+                        for (int n; (n = in.read(buffer)) > 0; ) {
+                            out.write(buffer, 0, n);
+                            if ((done += n) > total + (1 << 20)) throw new Refused("This .zip is damaged.");
+                            int now = total > 0 ? (int) (done * 1000 / total) : 0;
+                            if (progress != null && now != shown) progress.at(shown = now);
+                        }
+                    } finally {
+                        out.close();
+                    }
+                } finally {
+                    in.close();
+                }
+            }
+            StringBuilder names = new StringBuilder();
+            for (String name : mod.files) names.append(name).append('\n');
+            write(new File(fresh, "files.txt"), names.toString());
+            Mod old = load(mod.id);
+            if (old != null) delete(old);
+            File place = new File(store, mod.id);
+            remove(place);
+            if (!fresh.renameTo(place)) throw new IOException("cannot write " + place);
+            save(mod);
+            set(mod, true);
+            return mod;
+        } finally {
+            zip.close();
+            remove(fresh);
+        }
+    }
+
+    /** Ce qui précède cards/, sounds/... dans un chemin, ou null. */
+    private static String before(String name) {
+        String[] part = name.split("/");
+        StringBuilder start = new StringBuilder();
+        for (int i = 0; i + 1 < part.length; i++) {
+            for (String folder : FOLDERS) if (part[i].equals(folder)) return start.toString();
+            start.append(part[i]).append('/');
+        }
+        return null;
+    }
+
+    static boolean allowed(String name) {
+        String[] part = name.split("/", -1);
+        if (part.length < 2 || part.length > 8 || name.length() > 200) return false;
+        boolean known = false;
+        for (String folder : FOLDERS) known |= part[0].equals(folder);
+        if (!known) return false;
+        for (String one : part) if (one.length() == 0 || one.startsWith(".") || one.matches(".*[\\x00-\\x1f:*?\"<>|\\\\].*")) return false;
+        String last = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        for (String type : TYPES) if (last.equals(type)) return true;
+        return false;
+    }
+
+    private static String id(String name) {
+        String id = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+        if (id.length() > 60) id = id.substring(0, 60);
+        return id.length() > 0 ? id : "mod-" + Integer.toHexString(name.hashCode());
+    }
+
+    // --- Fichiers -----------------------------------------------------------------------
+
+    private static void folder(File folder) throws IOException {
+        if (!folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory()) throw new IOException("cannot create " + folder);
+    }
+
+    private static void move(File from, File to) throws IOException {
+        folder(to.getParentFile());
+        if (to.isFile() && !to.delete() || !from.renameTo(to)) throw new IOException("cannot move " + from.getName());
+    }
+
+    private static boolean same(File a, File b) throws IOException {
+        if (a.length() != b.length()) return false;
+        byte[] x = new byte[1 << 16], y = new byte[1 << 16];
+        InputStream one = new FileInputStream(a);
+        try {
+            InputStream two = new FileInputStream(b);
+            try {
+                for (int n; (n = one.read(x)) > 0; ) {
+                    for (int at = 0, m; at < n; at += m) if ((m = two.read(y, at, n - at)) <= 0) return false;
+                    for (int i = 0; i < n; i++) if (x[i] != y[i]) return false;
+                }
+                return true;
+            } finally {
+                two.close();
+            }
+        } finally {
+            one.close();
+        }
+    }
+
+    private static boolean empty(File folder) {
+        File[] all = folder.listFiles();
+        if (all == null) return false;
+        boolean clear = true;
+        for (File one : all) clear &= one.isDirectory() && empty(one) && one.delete();
+        return clear;
+    }
+
+    private static void remove(File file) {
+        File[] all = file.listFiles();
+        if (all != null) for (File one : all) remove(one);
+        file.delete();
+    }
+
+    private static void write(File file, String text) throws IOException {
+        folder(file.getParentFile());
+        File temporary = new File(file.getPath() + ".new");
+        Writer out = new OutputStreamWriter(new FileOutputStream(temporary), "UTF-8");
+        try {
+            out.write(text);
+        } finally {
+            out.close();
+        }
+        move(temporary, file);
+    }
+
+    private static List<String> lines(InputStream in) throws IOException {
+        try {
+            List<String> all = new ArrayList<String>();
+            BufferedReader reader = new BufferedReader(new InputStreamReader(in, "UTF-8"));
+            for (String line; (line = reader.readLine()) != null; ) if (line.trim().length() > 0) all.add(line.replace("\uFEFF", "").trim());
+            return all;
+        } finally {
+            in.close();
+        }
+    }
+
+    private static Map<String, String> info(InputStream in) throws IOException {
+        Map<String, String> info = new HashMap<String, String>();
+        for (String line : lines(in)) {
+            int cut = line.indexOf('=');
+            if (cut > 0) info.put(line.substring(0, cut).trim().toLowerCase(Locale.ROOT), line.substring(cut + 1).trim());
+        }
+        return info;
+    }
+
+    private static String value(Map<String, String> info, String key, String other) {
+        String value = info.get(key);
+        if (value == null || value.length() == 0) return other;
+        return value.length() > 300 ? value.substring(0, 300) : value;
+    }
+
+    private static String join(String[] words) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < words.length; i++) text.append(i == 0 ? "" : i == words.length - 1 ? " or " : ", ").append(words[i]);
+        return text.toString();
+    }
+}

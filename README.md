@@ -81,6 +81,31 @@ This only works with the .exe, for the version with the server inside the game. 
 
 ## Your own files
 
+### Add a mod
+
+The game and the mods are separate: a new mod never needs a new APK, and without mods the game is the original one.
+
+1. Copy the mod's `.zip` to the device, for example in Downloads
+2. Open **Battlecast Mods**, the second icon installed with the game, and tap **Add a mod (.zip)**
+3. Tap **Play**
+
+Each mod can be turned off or deleted there. **Use mods** turns them all off at once. When two mods hold the same file, the last one turned on is used, and the other one comes back when it is turned off.
+
+### Make a mod
+
+A mod is a `.zip` with one or more of the folders `cards`, `battlemode`, `sounds`, `music`, `stages` and `realms`, described below. Add a `mod.txt` next to them:
+
+```
+name=My mod
+author=Me
+version=1.0
+about=One line about it
+```
+
+A `.zip` with the same `name` replaces the older version. Only data files are taken: `.txt .json .card .buff .csv .png .jpg .wav .ogg .mp3 .slq .shq .sab .unity3d .bin`.
+
+### What the folders hold
+
 The game looks in its `mods` folder first (`Android/data/com.activision.skylanders.battlecast.sl/files/mods`). Installing another version does not touch it.
 
 - **Other models:** use the same path as in the game, for example `mods/battlemode/characters/spyro.slq`.

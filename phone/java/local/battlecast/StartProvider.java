@@ -46,6 +46,8 @@ public class StartProvider extends ContentProvider implements Application.Activi
     @Override public void onActivityStarted(Activity activity) {
         visible++;
         handler.removeCallbacks(sleep);
+        if (activity instanceof ModsActivity) return;       // le serveur lit les mods en démarrant : pas avant "Play"
+        ModsActivity.gameStarted = true;
         startServer(activity);
     }
 

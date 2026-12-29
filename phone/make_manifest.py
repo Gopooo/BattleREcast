@@ -91,6 +91,10 @@ def telephone(src, target=25):
         x.start('activity', [('theme', R, 0x01030007), ('label', R, label), ('name', S, 'local.battlecast.StartActivity'), ('exported', B, -1), ('screenOrientation', I, 6), ('configChanges', F, 0x40000fff)]),
         x.start('intent-filter', []), x.start('action', [('name', S, 'android.intent.action.MAIN')]), x.end('action'),
         x.start('category', [('name', S, 'android.intent.category.LAUNCHER')]), x.end('category'), x.end('intent-filter'), x.end('activity'),
+        # les mods du joueur : une deuxième icône
+        x.start('activity', [('theme', R, 0x01030007), ('label', S, 'Battlecast Mods'), ('name', S, 'local.battlecast.ModsActivity'), ('exported', B, -1), ('screenOrientation', I, 6), ('configChanges', F, 0x40000fff)]),
+        x.start('intent-filter', []), x.start('action', [('name', S, 'android.intent.action.MAIN')]), x.end('action'),
+        x.start('category', [('name', S, 'android.intent.category.LAUNCHER')]), x.end('category'), x.end('intent-filter'), x.end('activity'),
         x.start('service', [('name', S, 'local.battlecast.ServerService'), ('exported', B, 0)]), x.end('service'),
         x.start('provider', [('name', S, 'local.battlecast.StartProvider'), ('exported', B, 0), ('authorities', S, pkg + '.local')]), x.end('provider')]
     return x.save()
