@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Battlecast Builder")]
 [assembly: AssemblyProduct("Battlecast Builder")]
 [assembly: AssemblyDescription("Builds a playable Skylanders Battlecast 1.4.1187 from your own copy of the game")]
-[assembly: AssemblyVersion("1.12.2.0")]
-[assembly: AssemblyFileVersion("1.12.2.0")]
+[assembly: AssemblyVersion("1.12.3.0")]
+[assembly: AssemblyFileVersion("1.12.3.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.6.1", FrameworkDisplayName = ".NET Framework 4.6.1")]
 
 namespace BattlecastBuilder
