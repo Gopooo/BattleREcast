@@ -122,14 +122,14 @@ namespace BattlecastBuilder
         IEnumerable<KeyValuePair<string, byte[]>> BetterFiles(ZipSource ipa, ZipSource game, ICollection<string> replaced, bool repair)
         {
             var list = new StringBuilder();
-            byte[] common = null; ZipItem shared = game.Find(AndroidData + Common);
+            byte[] common = null; bool shown = false; ZipItem shared = game.Find(AndroidData + Common);
             // Without this repair the game is the same as in 2016: never a reason to stop.
-            if (repair && shared != null) try { common = Models.Relief(ZipSource.Unpack(shared, game.Raw(shared))); }
+            if (shared != null) try { common = Models.Repair(ZipSource.Unpack(shared, game.Raw(shared)), repair, out shown); }
                 catch (OutOfMemoryException) { }
                 catch (InvalidDataException) { }
                 catch (ArgumentException) { }
                 catch (IndexOutOfRangeException) { }
-            Relief = common != null;
+            Relief = common != null && shown;
             if (common != null)
             {
                 Entry(list, common, Common);
@@ -368,7 +368,7 @@ namespace BattlecastBuilder
                         using (var game = new ZipSource(data))
                         {
                             var replaced = new HashSet<string>();
-                            if (ipa != null || r.Relief) Stage(ipa != null ? "Converting the iPad version" : "Repairing the graphics");
+                            Stage(ipa != null ? "Converting the iPad version" : "Repairing the graphics");
                             using (ZipSource apple = ipa == null ? null : Chosen.Ipa(ipa))
                                 foreach (var f in BetterFiles(apple, game, replaced, r.Relief))
                                 {

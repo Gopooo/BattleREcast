@@ -1,4 +1,4 @@
-// Relief(): repairs a shader of the original game. The rest: models of the iPad version, taken from the player's own .ipa and rewritten for Android.
+// Repair(): repairs shaders of the original game. The rest: models of the iPad version, taken from the player's own .ipa and rewritten for Android.
 // Both versions use the same Unity: only the texture compression and the platform number differ.
 using System;
 using System.Collections.Generic;
@@ -432,6 +432,45 @@ namespace BattlecastBuilder
             return m.ToArray();
         }
 
+        /// <summary>This shader with every variable of its vertex programs set to zero at the start. The game forgot some, and reads them:
+        /// each graphics chip then shows what it finds there, black or random colours. null when there is nothing to do.</summary>
+        public byte[] Steady()
+        {
+            int p = Skip(data, Skip(data, script)), packed = BitConverter.ToInt32(data, p + 4), fixes = 0;
+            if (packed == 0) return null;
+            var b = new byte[BitConverter.ToInt32(data, p)];
+            Lz4.Decode(data, p + 8, packed, b);
+            int count = BitConverter.ToInt32(b, 0), place = 4 + 8 * count;
+            var table = new MemoryStream(); var body = new MemoryStream(); var w = new BinaryWriter(table);
+            w.Write(count);
+            for (int i = 0; i < count; i++)
+            {
+                int from = BitConverter.ToInt32(b, 4 + 8 * i), size = BitConverter.ToInt32(b, 8 + 8 * i), q = from + 24;
+                for (int k = BitConverter.ToInt32(b, from + 20); k > 0; k--) q = Skip(b, q);
+                string code = Encoding.UTF8.GetString(b, q + 4, BitConverter.ToInt32(b, q)); int after = Skip(b, q);
+                int start = code.IndexOf("#ifdef VERTEX", StringComparison.Ordinal), end = code.IndexOf("#ifdef FRAGMENT", StringComparison.Ordinal);
+                if (start >= 0 && end > start)
+                    code = code.Substring(0, start) + Regex.Replace(code.Substring(start, end - start), @"(?m)^( +(?:lowp|mediump|highp) (float|vec[234]) \w+);(\r?)$",
+                        m => { fixes++; return m.Groups[1].Value + " = " + m.Groups[2].Value + "(0.0);" + m.Groups[3].Value; }) + code.Substring(end);
+                byte[] raw = Encoding.UTF8.GetBytes(code);
+                var one = new MemoryStream();
+                one.Write(b, from, q - from);
+                one.Write(BitConverter.GetBytes(raw.Length), 0, 4); one.Write(raw, 0, raw.Length);
+                while (one.Length % 4 != 0) one.WriteByte(0);
+                one.Write(b, after, from + size - after);
+                w.Write(place); w.Write((int)one.Length); place += (int)one.Length;
+                one.WriteTo(body);
+            }
+            if (fixes == 0) return null;
+            body.WriteTo(table);
+            byte[] all = table.ToArray(), small = Lz4.Encode(all, 0, all.Length);
+            var result = new MemoryStream(); var o = new BinaryWriter(result);
+            o.Write(data, 0, p); o.Write(all.Length); o.Write(small.Length); o.Write(small);
+            while (result.Length % 4 != 0) o.Write((byte)0);
+            o.Write(data, links, data.Length - links);
+            return result.ToArray();
+        }
+
         /// <summary>Adds the light of a character's own parts (lava, eyes...): colour x mask x strength, as in the game's other shaders.</summary>
         static string Lit(string code)
         {
@@ -468,24 +507,33 @@ namespace BattlecastBuilder
 
         const string BrokenRelief = "Custom/Character/Self-Illumin Bumped Specular IBL(BHS)", GoodRelief = "Custom/Character/Bumped Specular IBL(BHS)";
 
-        /// <summary>The game's common file, with the shader repaired that draws the relief of some characters (Eruptor, Hex, Stealth Elf...).
-        /// It was already broken in the original game: their relief is in the files, but was never shown. null when there is nothing to repair.</summary>
-        public static byte[] Relief(byte[] android)
+        /// <summary>They read a colour that the game never sets: random colours on the wings of Whirlwind, the knives of Stealth Elf, golden cards...</summary>
+        static readonly string[] Forgetful = { "Custom/Character/Specular IBL(BHS)", "Custom/Character/Transparent/Bumped Specular Cutout IBL(BHS)",
+            "Custom/NotCard/GoldUber", "Custom/Card/GoldenPortraitUber_Frame", "Custom/Card/Golden/Portrait/background", "Custom/Card/Golden/Portrait/Character" };
+
+        /// <summary>The game's common file with its shaders repaired: the ones that show random colours on some devices and, when asked, the one
+        /// that draws the relief of some characters (Eruptor, Hex, Stealth Elf...). It was already broken in the original game: their relief is
+        /// in the files, but was never shown. null when there is nothing to repair.</summary>
+        public static byte[] Repair(byte[] android, bool relief, out bool shown)
         {
-            var bundle = new Bundle(android); bool done = false;
+            var bundle = new Bundle(android); bool done = false; shown = false;
             for (int f = 0; f < bundle.Files; f++)
             {
-                Assets assets = bundle.Open(f); Assets.Item broken = null; Shading bad = null, good = null;
+                Assets assets = bundle.Open(f); Assets.Item broken = null; Shading bad = null, good = null; bool here = false;
                 foreach (Assets.Item i in assets.Items)
                 {
                     if (i.Class != Shading.Class) continue;
                     var s = new Shading(i.Data);
                     if (s.Label == BrokenRelief && s.Broken) { broken = i; bad = s; }
                     else if (s.Label == GoodRelief && !s.Broken) good = s;
+                    else if (Array.IndexOf(Forgetful, s.Label) >= 0)
+                    {
+                        byte[] steady = s.Steady();
+                        if (steady != null) { i.Data = steady; here = true; }
+                    }
                 }
-                if (broken == null || good == null) continue;
-                broken.Data = bad.Repaired(good);
-                bundle.Set(f, assets.Save()); done = true;
+                if (relief && broken != null && good != null) { broken.Data = bad.Repaired(good); here = shown = true; }
+                if (here) { bundle.Set(f, assets.Save()); done = true; }
             }
             return done ? bundle.Save() : null;
         }
