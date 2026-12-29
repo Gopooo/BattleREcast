@@ -33,6 +33,14 @@ public static class LocalRealms
         return "";
     }
 
+    // mods/realms/log.txt : ce qui s'est passe, puisque le jeu ne montre pas ses erreurs.
+    static void Note(string text)
+    {
+        Debug.Log("REALM: " + text);
+        try { File.AppendAllText(Path.Combine(Folder, "log.txt"), text + "\n"); }
+        catch (Exception e) { Debug.LogException(e); }
+    }
+
     static object Read(string file, Type type) { return JsonConvert.DeserializeObject(File.ReadAllText(file), type); }
 
     // Appele quand toutes les fiches du jeu et les cartes en plus sont lues.
@@ -43,12 +51,14 @@ public static class LocalRealms
         stages = new Dictionary<string, string>();
         pictures = new Dictionary<string, Texture2D>();
         if (!Directory.Exists(Folder)) return;
+        try { File.Delete(Path.Combine(Folder, "log.txt")); }
+        catch (Exception e) { Debug.LogException(e); }
         string[] found = Directory.GetDirectories(Folder);
         Array.Sort(found, string.CompareOrdinal);
         for (int i = 0; i < found.Length; i++)
         {
             try { if (File.Exists(Path.Combine(found[i], "realm.txt"))) Realm(all, found[i]); }
-            catch (Exception e) { Debug.LogException(e); }          // un royaume abime n'empeche pas les autres
+            catch (Exception e) { Note(found[i] + ": " + e); }      // un royaume abime n'empeche pas les autres
         }
     }
 
@@ -64,7 +74,7 @@ public static class LocalRealms
             if (a == null || a.islands == null) continue;
             for (int j = 0; j < a.islands.Count; j++) if (a.islands[j].Id == after) story = a;
         }
-        if (story == null) { Debug.LogError("REALM: " + folder + ": the island before it was not found"); return; }
+        if (story == null) { Note(folder + ": the island before it was not found"); return; }
 
         string[] files = Directory.GetFiles(folder, "deck*.json");
         for (int i = 0; i < files.Length; i++)
@@ -79,7 +89,7 @@ public static class LocalRealms
             MissionDefinition m = (MissionDefinition)Read(files[i], typeof(MissionDefinition));
             for (int j = 0; j < m.enemyCharacterIDs.Count; j++) if (!all.ContainsKey(m.enemyCharacterIDs[j]))
             {
-                Debug.LogError("REALM: " + Path.GetFileName(files[i]) + ": enemy " + m.enemyCharacterIDs[j] + " is not installed");
+                Note(Path.GetFileName(files[i]) + ": enemy " + m.enemyCharacterIDs[j] + " is not installed");
                 m.enemyCharacterIDs[j] = standin;
             }
             if (!all.ContainsKey(m.Id)) all.Add(m.Id, m);
@@ -90,7 +100,7 @@ public static class LocalRealms
         story.islands.Add(island);
         islands.Add(island);
         folders.Add(folder);
-        Debug.Log("REALM: " + island.name + ", " + files.Length + " missions");
+        Note(island.name + ", " + files.Length + " missions");
     }
 
     // Fichier du stage d'une mission, null si elle garde celui du jeu.
@@ -132,6 +142,7 @@ public static class LocalRealms
         if (map != m)
         {
             map = m;
+            Note("map opened, " + m.campaignButtons.Count + " buttons");
             buttons = new List<IslandSelectIslandButton>();
             icons = new List<UITexture>();
             titles = new List<UITexture>();
@@ -158,15 +169,21 @@ public static class LocalRealms
                         if (a != null && a.sourceIsland != null && a.destinationIsland != null && (model == null || b.m_islandID == after)) model = a;
                     }
                 }
-                if (from == null || model == null) { Debug.LogError("REALM: this map has no button or arrow to copy"); continue; }
+                if (from == null || model == null) { Note("this map has no button or arrow to copy"); continue; }
 
-                Vector3 go = Place(m, from, Value(text, "place"));
-                made = Copy(from.gameObject);
+                Transform top = Top(from);                      // l'ile entiere, dessin compris
+                Tree(top, 0);
+                Tree(model.transform, 0);
+                Vector3 go = Place(m, from, top.parent, Value(text, "place"));
+                made = Copy(top.gameObject);
                 made.name = "Realm " + islands[i].name;
-                made.transform.position = from.transform.position + go;
-                IslandSelectIslandButton mine = made.GetComponent<IslandSelectIslandButton>();
-                if (!mine.m_islandImage.transform.IsChildOf(made.transform) || !mine.m_elementIcon.transform.IsChildOf(made.transform)
-                    || !mine.m_button.transform.IsChildOf(made.transform)) throw new Exception("REALM: the map is not built as expected");
+                made.transform.position = top.position + go;
+                IslandSelectIslandButton mine = made.GetComponentInChildren<IslandSelectIslandButton>();
+                mine.m_islandImage = (UITexture)Own(from.m_islandImage, mine.m_islandImage, made.transform, go);
+                mine.m_elementIcon = (UISprite)Own(from.m_elementIcon, mine.m_elementIcon, made.transform, go);
+                mine.m_campaignNameBox = (UISprite)Own(from.m_campaignNameBox, mine.m_campaignNameBox, made.transform, go);
+                mine.m_campaignNameLabel = (UILabel)Own(from.m_campaignNameLabel, mine.m_campaignNameLabel, made.transform, go);
+                if (mine.m_button == null || !mine.m_button.transform.IsChildOf(made.transform) || !mine.m_checkIcon.transform.IsChildOf(made.transform)) throw new Exception("the button is outside of its island");
                 mine.m_islandID = islands[i].Id;
                 mine.m_campaignID = islands[i].campaigns[0].Id;
                 mine.m_incomingArrows = new List<IslandSelectMapArrowBehavior>();
@@ -203,16 +220,52 @@ public static class LocalRealms
 
                 m.campaignButtons.Add(mine);
                 buttons[i] = mine;
-                Vector3 at = made.transform.localPosition, was = from.transform.localPosition;
-                Debug.Log("REALM: " + islands[i].name + " on the map, place=" + (int)(at.x - was.x) + "," + (int)(at.y - was.y));
+                Vector3 at = made.transform.localPosition, was = top.localPosition;
+                Note(islands[i].name + " on the map, place=" + (int)(at.x - was.x) + "," + (int)(at.y - was.y));
             }
             catch (Exception e)
             {
-                Debug.LogException(e);
+                Note("map: " + e);
                 if (made != null) UnityEngine.Object.Destroy(made);
                 if (bolt != null) UnityEngine.Object.Destroy(bolt);
             }
         }
+    }
+
+    // Le plus petit groupe qui contient le bouton d'une ile et son dessin, sans contenir une autre ile.
+    static Transform Top(IslandSelectIslandButton b)
+    {
+        Transform t = b.transform;
+        while (!b.m_islandImage.transform.IsChildOf(t) && t.parent != null && t.parent.GetComponentsInChildren<IslandSelectIslandButton>(true).Length == 1) t = t.parent;
+        return t;
+    }
+
+    // Une piece de l'ile copiee : deja dedans, ou a copier a part si la carte la range ailleurs.
+    static UIWidget Own(UIWidget old, UIWidget made, Transform inside, Vector3 go)
+    {
+        if (made != null && made.transform.IsChildOf(inside)) return made;
+        if (old == null) return null;
+        GameObject g = Copy(old.gameObject);
+        IslandSelectIslandButton[] more = g.GetComponentsInChildren<IslandSelectIslandButton>(true);
+        for (int i = 0; i < more.Length; i++) more[i].gameObject.SetActive(false);              // les boutons ranges sous le dessin
+        g.transform.position = old.transform.position + go;
+        g.transform.parent = inside;
+        UIWidget w = g.GetComponent<UIWidget>();
+        Note(old.name + " was outside of the island");
+        return w;
+    }
+
+    static void Tree(Transform t, int depth)
+    {
+        if (depth > 3) return;
+        string line = "";
+        for (int i = 0; i < depth; i++) line += "  ";
+        Vector3 p = t.localPosition;
+        line += t.name + (t.gameObject.activeSelf ? "" : " (off)") + " " + (int)p.x + "," + (int)p.y + "," + (int)p.z + " x" + t.localScale.x + " :";
+        Component[] all = t.GetComponents<Component>();
+        for (int i = 0; i < all.Length; i++) if (all[i] != null && !(all[i] is Transform)) line += " " + all[i].GetType().Name;
+        Note(line);
+        for (int i = 0; i < t.childCount && i < 12; i++) Tree(t.GetChild(i), depth + 1);
     }
 
     static GameObject Copy(GameObject from)
@@ -227,12 +280,11 @@ public static class LocalRealms
     }
 
     // Ou poser l'ile : a la distance et dans la direction d'un des eclairs de la carte, la ou c'est le plus degage.
-    static Vector3 Place(IslandSelectManager m, IslandSelectIslandButton from, string wanted)
+    static Vector3 Place(IslandSelectManager m, IslandSelectIslandButton from, Transform room, string wanted)
     {
-        Transform room = from.transform.parent;
         string[] xy = wanted.Split(',');
         if (xy.Length == 2) return room.TransformVector(new Vector3(float.Parse(xy[0]), float.Parse(xy[1]), 0f));
-        Vector3 start = from.transform.localPosition, best = Vector3.zero, low = start, high = start;
+        Vector3 start = room.InverseTransformPoint(from.transform.position), best = Vector3.zero, low = start, high = start;
         List<IslandSelectIslandButton> all = m.campaignButtons;
         float reach = 0f;
         int count = 0;
@@ -251,6 +303,19 @@ public static class LocalRealms
             }
         }
         reach = count == 0 ? 1200f : reach / count;
+        // le fond de la carte, s'il est la : l'ile reste dessus
+        UIWidget[] wide = m.m_scrollBehavior.m_scrollView.GetComponentsInChildren<UIWidget>(true);
+        UIWidget sky = null;
+        for (int i = 0; i < wide.Length; i++) if (sky == null || wide[i].width * wide[i].height > sky.width * sky.height) sky = wide[i];
+        if (sky != null)
+        {
+            Vector3[] c = sky.worldCorners;
+            Vector3 a = room.InverseTransformPoint(c[0]), b = room.InverseTransformPoint(c[2]);
+            Note("largest picture: " + sky.name + " " + (int)a.x + "," + (int)a.y + " to " + (int)b.x + "," + (int)b.y + " ; islands " + (int)low.x + "," + (int)low.y + " to " + (int)high.x + "," + (int)high.y + " ; reach " + (int)reach);
+            Vector3 edge = new Vector3(reach * 0.4f, reach * 0.4f, 0f);
+            low = Vector3.Min(low, a + edge);
+            high = Vector3.Max(high, b - edge);
+        }
         float score = -1e9f;
         for (int turn = 0; turn < 24; turn++)
         {
@@ -260,7 +325,7 @@ public static class LocalRealms
                 near = Mathf.Min(near, Vector2.Distance(p, room.InverseTransformPoint(all[i].transform.position)));
             near = Mathf.Min(near, reach * 1.1f);
             float outside = Mathf.Max(0f, Mathf.Max(low.x - p.x, p.x - high.x)) + Mathf.Max(0f, Mathf.Max(low.y - p.y, p.y - high.y));
-            float s = near - 0.6f * outside;
+            float s = near - 0.6f * outside + 0.15f * v.x;         // plutot vers la droite, la suite de l'histoire
             if (s > score) { score = s; best = v; }
         }
         return room.TransformVector(best);
