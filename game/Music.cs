@@ -191,11 +191,23 @@ public static class LocalMusic
     // Debut de SettingsPanel.Start : un bouton de plus sous les autres, copie de celui des images par seconde. Le cadre s'allonge.
     public static void Button(SettingsPanel panel)
     {
-        try { Add(panel); }
+        try
+        {
+            label = Add(panel, "LocalMusicButton", Text, new EventDelegate.Callback(Switch));
+            // L'ecran des mods (phone/java, ModsActivity) n'existe que dans la version avec le serveur dans le jeu, qui cree ce dossier.
+            if (Directory.Exists(Path.Combine(Application.persistentDataPath, "mods_store"))) Add(panel, "LocalModsButton", "MODS", new EventDelegate.Callback(OpenMods));
+        }
         catch (Exception e) { Debug.LogException(e); }          // au pire, pas de bouton
     }
 
-    static void Add(SettingsPanel panel)
+    // Adresse que seul notre ecran sait ouvrir (phone/make_manifest.py) : jamais un navigateur.
+    static void OpenMods()
+    {
+        AudioManager.Instance.Play("MenuSelect", false);
+        Application.OpenURL("battlecast://mods");
+    }
+
+    static UILabel Add(SettingsPanel panel, string name, string words, EventDelegate.Callback action)
     {
         UIButton model = panel.m_websiteButton;
         Transform a = model.transform, room = a.parent;
@@ -209,11 +221,11 @@ public static class LocalMusic
             low = Mathf.Min(low, t.localPosition.y);
             count++;
         }
-        if (count < 2) return;
+        if (count < 2) return null;
         float step = (top - low) / (count - 1);
 
         GameObject made = UnityEngine.Object.Instantiate(model.gameObject) as GameObject;
-        made.name = "LocalMusicButton";
+        made.name = name;
         Transform c = made.transform;
         c.parent = room;
         c.localRotation = a.localRotation;
@@ -237,20 +249,22 @@ public static class LocalMusic
         c.localPosition = new Vector3(a.localPosition.x, low + up - step, a.localPosition.z);
 
         // Texte. Un script du jeu pourrait y remettre celui d'origine : il est coupe sur la copie.
+        UILabel shown = null;
         UILabel[] labels = made.GetComponentsInChildren<UILabel>(true);
         for (int i = 0; i < labels.Length; i++)
         {
             MonoBehaviour[] all = labels[i].GetComponents<MonoBehaviour>();
             for (int j = 0; j < all.Length; j++) if (!(all[j] is UILabel || all[j] is UIButton)) all[j].enabled = false;     // ici, le texte et le bouton sont le meme objet
-            labels[i].text = Text;
-            label = labels[i];
+            labels[i].text = words;
+            shown = labels[i];
         }
         UIEventTrigger other = made.GetComponent<UIEventTrigger>();
         if (other != null) UnityEngine.Object.Destroy(other);
         UIButton button = made.GetComponent<UIButton>();
         button.onClick.Clear();
-        EventDelegate.Add(button.onClick, new EventDelegate.Callback(Switch));
+        EventDelegate.Add(button.onClick, action);
         button.enabled = true;
         button.isEnabled = true;
+        return shown;
     }
 }

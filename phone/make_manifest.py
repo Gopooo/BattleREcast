@@ -4,7 +4,7 @@ u16 = lambda d, o: struct.unpack_from('<H', d, o)[0]
 u32 = lambda d, o: struct.unpack_from('<I', d, o)[0]
 ANDROID = 'http://schemas.android.com/apk/res/android'
 RES = {'name': 0x01010003, 'label': 0x01010001, 'theme': 0x01010000, 'authorities': 0x01010018, 'exported': 0x01010010,
-       'screenOrientation': 0x0101001e, 'configChanges': 0x0101001f, 'targetSdkVersion': 0x01010270, 'launchMode': 0x0101001d}
+       'screenOrientation': 0x0101001e, 'configChanges': 0x0101001f, 'targetSdkVersion': 0x01010270, 'launchMode': 0x0101001d, 'scheme': 0x01010027}
 
 
 class Axml:
@@ -94,7 +94,10 @@ def telephone(src, target=25):
         # les mods du joueur : une deuxième icône
         x.start('activity', [('theme', R, 0x01030007), ('label', S, 'Battlecast Mods'), ('name', S, 'local.battlecast.ModsActivity'), ('exported', B, -1), ('screenOrientation', I, 6), ('configChanges', F, 0x40000fff)]),
         x.start('intent-filter', []), x.start('action', [('name', S, 'android.intent.action.MAIN')]), x.end('action'),
-        x.start('category', [('name', S, 'android.intent.category.LAUNCHER')]), x.end('category'), x.end('intent-filter'), x.end('activity'),
+        x.start('category', [('name', S, 'android.intent.category.LAUNCHER')]), x.end('category'), x.end('intent-filter'),
+        # battlecast://mods : le bouton MODS du jeu (game/Music.cs)
+        x.start('intent-filter', []), x.start('action', [('name', S, 'android.intent.action.VIEW')]), x.end('action'),
+        x.start('category', [('name', S, 'android.intent.category.DEFAULT')]), x.end('category'), x.start('data', [('scheme', S, 'battlecast')]), x.end('data'), x.end('intent-filter'), x.end('activity'),
         x.start('service', [('name', S, 'local.battlecast.ServerService'), ('exported', B, 0)]), x.end('service'),
         x.start('provider', [('name', S, 'local.battlecast.StartProvider'), ('exported', B, 0), ('authorities', S, pkg + '.local')]), x.end('provider')]
     return x.save()

@@ -30,7 +30,7 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Écran "Battlecast Mods" (sa propre icône) : ajouter un mod en .zip, l'activer, le couper, le supprimer. */
+/** Écran "Battlecast Mods" (sa propre icône, le bouton MODS du jeu et celui du démarrage) : ajouter un mod en .zip, l'activer, le couper, le supprimer. */
 public class ModsActivity extends Activity {
     private static final int CHOOSE = 2;
     /** Le jeu ou son serveur ont déjà lu les mods dans ce programme : il faudra repartir de zéro. */

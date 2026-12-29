@@ -86,7 +86,7 @@ This only works with the .exe, for the version with the server inside the game. 
 The game and the mods are separate: a new mod never needs a new APK, and without mods the game is the original one.
 
 1. Copy the mod's `.zip` to the device, for example in Downloads
-2. Open **Battlecast Mods**, the second icon installed with the game, and tap **Add a mod (.zip)**
+2. Open the mods screen: **MODS** in the game's settings, **Mods** while the game starts, or the **Battlecast Mods** icon (BlueStacks does not show it). Tap **Add a mod (.zip)**
 3. Tap **Play**
 
 Each mod can be turned off or deleted there. **Use mods** turns them all off at once. When two mods hold the same file, the last one turned on is used, and the other one comes back when it is turned off.

@@ -16,12 +16,12 @@ KEY = os.path.join(HERE, "signing-key.p12")
 KEY_PASSWORD = b"battlecast-local"      # protects a throwaway key made on this PC
 DLL = "assets/bin/Data/Managed/Assembly-CSharp.dll"
 SHA_BEFORE = "76e754dc06ff411136a4fa6d932a09f9fbfcde28bf568a04dcb7f15ffaa9839a"
-SHA_AFTER = "9ea22fbb96576d519f5345c13c01fb108c9ca4812f36063f30bedd3c5f7720c7"
+SHA_AFTER = "15a95bea3e0feebc81dc3f452ddb770f734e1894e31038846eef49c0a40aad0e"
 PHONE = os.path.join(HERE, "battlecast-phone.zip")      # server engine for Android, see phone/README.md
 PHONE_URL = "http://127.0.0.1:8000"     # the phone itself
 PHONE_FILES = ("server.py", "battlecast-definitions.txt", "localization.json")
 MANIFEST = "AndroidManifest.xml"
-SHA_MANIFEST = "f59dc65cb84b9bbcc7873020749358a558342854937e673de625ab66f7af40a8"
+SHA_MANIFEST = "a6e8de067015e1ff9468d7474de52f3ec420d39b4befcea3a775f71d706c40d5"
 OLD_URL = "https://orca-gate.prod.beachheadstudio.com"
 LOCAL_URL = "http://10.0.2.2:8000"      # the PC, seen from BlueStacks
 

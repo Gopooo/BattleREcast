@@ -42,7 +42,8 @@ public class StartActivity extends Activity {
 
     private TextView text;
     private ProgressBar bar;
-    private Button button;
+    private Button button, mods;
+    private long opened;
     private volatile boolean gone;
     private boolean working;
 
@@ -66,6 +67,20 @@ public class StartActivity extends Activity {
         box.addView(text);
         box.addView(bar, new LinearLayout.LayoutParams((int) (320 * dp), LinearLayout.LayoutParams.WRAP_CONTENT));
         box.addView(button, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        mods = new Button(this);        // aussi le moyen de couper un mod qui empêche le jeu de démarrer
+        mods.setText("Mods");
+        mods.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View view) {
+                gone = true;
+                startActivity(new Intent(StartActivity.this, ModsActivity.class));
+                finish();
+            }
+        });
+        LinearLayout.LayoutParams below = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        below.topMargin = side;
+        box.addView(mods, below);
+        opened = System.currentTimeMillis();
+        new File(getExternalFilesDir(null), "mods_store").mkdirs();     // le jeu montre son bouton MODS quand ce dossier existe
         ScrollView page = new ScrollView(this);
         page.setFillViewport(true);
         page.setBackgroundColor(Color.rgb(20, 24, 43));
@@ -411,7 +426,7 @@ public class StartActivity extends Activity {
             @Override public void run() {
                 long limit = System.currentTimeMillis() + 60000;
                 while (!gone && System.currentTimeMillis() < limit && problem == null) {
-                    if (Engine.answers()) {
+                    if (System.currentTimeMillis() - opened > 2500 && Engine.answers()) {      // le temps de voir le bouton Mods
                         runOnUiThread(new Runnable() {
                             @Override public void run() {
                                 if (gone) return;
