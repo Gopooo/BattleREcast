@@ -44,7 +44,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 SAVE_FILE = os.path.join(BASE_DIR, "save.json")
 OPTIONS_FILE = os.path.join(BASE_DIR, "options.json")
-SERVER_VERSION = "1.11.1"
+SERVER_VERSION = "1.12.0"
 
 
 def load_options():
@@ -3454,6 +3454,44 @@ def create_mission_reward(mission_id, old_progress, new_progress):
 
 
 # ============================================================
+# ROYAUMES EN PLUS (dossier mods/realms, voir game/Realms.cs)
+# ============================================================
+# Le jeu lit l'île et les missions ; le serveur, leurs textes et les pièces gagnées à 1, 2 et 3 étoiles.
+def load_extra_realms():
+    realms, seen = [], set()
+    for folder in (os.path.join(os.path.dirname(f), "realms") for f in extra_card_folders()):
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        for name in names:
+            path = os.path.join(folder, name)
+            if name in seen or not os.path.exists(os.path.join(path, "realm.txt")):
+                continue
+            seen.add(name)
+            texts, missions = {}, 0
+            for file in sorted(os.listdir(path)):
+                if file != "texts.json" and not re.fullmatch(r"mission.*\.json", file):
+                    continue
+                try:
+                    with open(os.path.join(path, file), encoding="utf-8-sig") as f:
+                        data = json.load(f)
+                    if file == "texts.json":
+                        texts = {str(k): str(v) for k, v in data.items()}
+                    elif re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", data["id"]) and data["id"] not in MISSION_REWARDS:
+                        MISSION_REWARDS[data["id"]] = [int(v["coins"]) for r in data.get("rewards", []) for v in r["rewardValues"]]
+                        missions += 1
+                except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+                    print("Royaume en plus :", name, file, "illisible :", e)
+            print("Royaume en plus :", name, "|", missions, "missions")
+            realms.append({"name": name, "texts": texts})
+    return realms
+
+
+EXTRA_REALMS = load_extra_realms()
+
+
+# ============================================================
 # DÉBLOCAGE DU MODE HISTOIRE
 # ============================================================
 # Le client (PlayerDataManager.IsMissionLocked) considère une mission comme
@@ -6473,6 +6511,8 @@ class BattlecastHandler(BaseHTTPRequestHandler):
                     name = "%s_card%d" % (card["key"], deck_card["number"])
                     localization[name] = str(deck_card.get("Title", name))
                     localization[name + "_text"] = str(deck_card.get("Text", ""))
+            for realm in EXTRA_REALMS:
+                localization.update(realm["texts"])
             # Ce bouton ouvre maintenant la page de la clé (voir CLÉ VUFORIA).
             localization["mainmenu_privacy_policy_button_text"] = "VUFORIA KEY"
             localization["mainmenu_terms_of_service_button_text"] = "MORE OPTIONS"

@@ -47,6 +47,8 @@ public static class LocalCards
             }
         }
         catch (Exception e) { Debug.LogException(e); }                  // au pire, le jeu d'origine
+        try { LocalRealms.Load(all); }
+        catch (Exception e) { Debug.LogException(e); }                  // au pire, l'histoire d'origine
         try { LocalShelves.Sort(all); }
         catch (Exception e) { Debug.LogException(e); }                  // au pire, les onglets d'origine
     }
@@ -220,6 +222,7 @@ public static class LocalCards
     // Demande de portrait : l'image de la carte si c'en est une, sinon null et le jeu charge le sien.
     public static UnityEngine.Object Picture(string bundle, string path, Type type)
     {
+        if (path != null && path.Contains("/realm_") && type != typeof(Material) && type.IsAssignableFrom(typeof(Texture2D))) return LocalRealms.Picture(Path.GetFileNameWithoutExtension(path));
         if (copied == null || copied.Count == 0 || path == null) return null;
         string name = Path.GetFileNameWithoutExtension(path), found = null;
         bool power = path.Contains("SpecialAbilities/");

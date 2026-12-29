@@ -116,9 +116,16 @@ public static class LocalStages
     // Debut de MissionLoader.OnLevelFinishedLoading : le decor du jeu vient d'etre charge, l'ecran de chargement est encore la.
     public static void Ready(MissionLoader loader)
     {
-        LocalMusic.Ready(loader.m_missionDefinition);
+        MissionDefinition now = loader.m_missionDefinition;
         LocalEffects.Stop();
-        bool mine = file != null && mission != null && loader.m_missionDefinition == mission;
+        string file = LocalStages.mission != null && now == LocalStages.mission ? LocalStages.file : LocalRealms.Stage(now);
+        bool mine = file != null;
+        if (mine && now != LocalStages.mission)                         // mission d'un royaume en plus : la musique du stage vient avec
+        {
+            string t = File.ReadAllText(file);
+            LocalMusic.Choose(now, Value(t, "music"), Value(t, "ambience"));
+        }
+        LocalMusic.Ready(now);
         photo = null;
         when = 0f;
         if (!mine)
@@ -131,8 +138,8 @@ public static class LocalStages
         try
         {
             float start = Time.realtimeSinceStartup;
-            GameObject game = GameObject.Find("/" + mission.stagePrefab.ToString());
-            if (game == null) { Debug.LogError("STAGE: scenery of " + mission.stagePrefab + " not found"); return; }
+            GameObject game = GameObject.Find("/" + now.stagePrefab.ToString());
+            if (game == null) { Debug.LogError("STAGE: scenery of " + now.stagePrefab + " not found"); return; }
             string text = File.ReadAllText(file);
             made = new GameObject("Mod stage");
             made.SetActive(false);
