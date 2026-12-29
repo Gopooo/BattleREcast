@@ -3,6 +3,10 @@
 //                        standin=<identifiant d'un personnage du jeu> : remplace un ennemi absent
 //                        stage=<fiche de mission>,<stage> : un stage de mods/stages, avec sa musique (une ligne par mission)
 //                        place=x,y : facultatif, position sur la carte par rapport a l'ile d'avant. Sinon, une place libre est cherchee.
+//                        arrow=x0,y0,x1,y1,longueur,angle : facultatif, les deux bouts de l'eclair par rapport a l'ile d'avant, puis la longueur
+//                          et l'angle de l'eclair copie. Sinon, il garde ses proportions entre ses deux iles
+//                        effect=image,devant,nombre,duree,x,y,dispersion x,y,trajet x,y,taille,largeur/hauteur,croissance,opacite,r,g,b,rotation
+//                          image animee sur l'ile (fumee, lueur...), centree sur elle ; une ligne par effet
 //   island.json          l'ile, ecrite comme dans les fiches du jeu (nom, campagne, liste des missions)
 //   mission*.json        les missions, ecrites comme celles du jeu       deck*.json : les cartes des ennemis
 //   texts.json           les textes (lus par le serveur)
@@ -23,6 +27,9 @@ public static class LocalRealms
     static IslandSelectManager map;
     static List<IslandSelectIslandButton> buttons;              // un par royaume, null si absent
     static List<UITexture> icons, titles;
+    static List<UITexture> puffs;                               // images animees, avec leur ligne "effect", leur numero et leur ile
+    static List<float[]> moves;
+    static List<int> numbers, owners;
 
     static string Folder { get { return Path.Combine(Application.persistentDataPath, "mods/realms"); } }
 
@@ -146,6 +153,10 @@ public static class LocalRealms
             buttons = new List<IslandSelectIslandButton>();
             icons = new List<UITexture>();
             titles = new List<UITexture>();
+            puffs = new List<UITexture>();
+            moves = new List<float[]>();
+            numbers = new List<int>();
+            owners = new List<int>();
             for (int i = 0; i < islands.Count; i++) { buttons.Add(null); icons.Add(null); titles.Add(null); }
         }
         for (int i = 0; i < islands.Count; i++)
@@ -208,6 +219,17 @@ public static class LocalRealms
                 bolt = Copy(model.gameObject);
                 bolt.name = "Realm arrow";
                 Bend(bolt.transform, model.transform, model, from, mine);
+                float[] ends = Numbers(Value(text, "arrow"), 0);
+                if (ends.Length == 6)
+                {
+                    Vector3 middle = new Vector3((ends[0] + ends[2]) * 0.5f, (ends[1] + ends[3]) * 0.5f, 0f);
+                    float dx = ends[2] - ends[0], dy = ends[3] - ends[1];
+                    bolt.transform.position = from.transform.position + top.parent.TransformVector(middle);
+                    Vector3 flat = bolt.transform.localPosition;
+                    bolt.transform.localPosition = new Vector3(flat.x, flat.y, model.transform.localPosition.z);
+                    bolt.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dy, dx) * Mathf.Rad2Deg - ends[5]) * model.transform.rotation;
+                    bolt.transform.localScale = model.transform.localScale * (Mathf.Sqrt(dx * dx + dy * dy) / ends[4]);
+                }
                 IslandSelectMapArrowBehavior arrow = bolt.GetComponent<IslandSelectMapArrowBehavior>();
                 arrow.sourceIsland = from;
                 arrow.destinationIsland = mine;
@@ -220,6 +242,8 @@ public static class LocalRealms
 
                 m.campaignButtons.Add(mine);
                 buttons[i] = mine;
+                try { Effects(text, i, mine.m_islandImage); }
+                catch (Exception e) { Note("effects: " + e); }          // sans ses effets, l'ile reste bonne
                 Vector3 at = made.transform.localPosition, was = top.localPosition;
                 Note(islands[i].name + " on the map, place=" + (int)(at.x - was.x) + "," + (int)(at.y - was.y));
             }
@@ -396,10 +420,80 @@ public static class LocalRealms
         return t;
     }
 
+    // Les nombres d'une ligne, a partir du rang donne.
+    static float[] Numbers(string line, int start)
+    {
+        string[] part = line.Split(',');
+        if (line.Length == 0 || part.Length <= start) return new float[0];
+        float[] n = new float[part.Length - start];
+        for (int i = 0; i < n.Length; i++) n[i] = float.Parse(part[start + i].Trim(), System.Globalization.CultureInfo.InvariantCulture);
+        return n;
+    }
+
+    static void Effects(string text, int realm, UITexture island)
+    {
+        string[] lines = text.Replace("\r", "").Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (!lines[i].StartsWith("effect=")) continue;
+            string line = lines[i].Substring(7);
+            float[] n = Numbers(line, 1);
+            Texture2D picture = Image(folders[realm], line.Split(',')[0].Trim());
+            if (n.Length != 17 || picture == null) { Note("effect not understood: " + line); continue; }
+            for (int k = 0; k < (int)n[1]; k++)
+            {
+                GameObject g = new GameObject("Realm effect");
+                g.layer = island.gameObject.layer;
+                g.transform.parent = island.transform;
+                g.transform.localPosition = Vector3.zero;
+                g.transform.localRotation = Quaternion.identity;
+                g.transform.localScale = Vector3.one;
+                UITexture t = g.AddComponent<UITexture>();
+                t.mainTexture = picture;
+                t.depth = island.depth + (n[0] > 0.5f ? 1 : -1);
+                t.width = (int)(n[9] * n[10]);
+                t.height = (int)n[9];
+                t.color = new Color(n[13] / 255f, n[14] / 255f, n[15] / 255f, 0f);
+                puffs.Add(t);
+                moves.Add(n);
+                numbers.Add(k);
+                owners.Add(realm);
+            }
+        }
+    }
+
+    // Hasard toujours pareil pour une image, un tour et un usage donnes : de -1 a 1.
+    static float Chance(int number, float turn, float use)
+    {
+        return Mathf.Repeat(Mathf.Sin(number * 12.99f + turn * 78.23f + use * 37.72f) * 4375.85f, 1f) * 2f - 1f;
+    }
+
+    static void Move()
+    {
+        float now = Time.realtimeSinceStartup;
+        for (int i = 0; i < puffs.Count; i++)
+        {
+            UITexture t = puffs[i];
+            if (t == null) continue;
+            bool open = buttons[owners[i]] != null && (int)buttons[owners[i]].m_state == 0;
+            if (t.enabled != open) t.enabled = open;
+            if (!open) continue;
+            float[] n = moves[i];
+            float at = now / n[2] + numbers[i] / n[1], turn = Mathf.Floor(at), f = at - turn;
+            turn = Mathf.Repeat(turn, 50f);
+            t.transform.localPosition = new Vector3(n[3] + n[5] * Chance(i, turn, 1f) + n[7] * f, n[4] + n[6] * Chance(i, turn, 2f) + n[8] * f, 0f);
+            t.transform.localRotation = Quaternion.Euler(0f, 0f, n[16] * (Chance(i, turn, 3f) * 3f + f));
+            float size = Mathf.Lerp(1f, n[11], f);
+            t.transform.localScale = new Vector3(size, size, 1f);
+            t.alpha = Mathf.Sin(f * Mathf.PI) * n[12];
+        }
+    }
+
     // Une fois par image : le symbole suit l'etat de l'ile (cadenas ou non) et la campagne ouverte.
     public static void Tick()
     {
         if (map == null || buttons == null) return;
+        Move();
         for (int i = 0; i < buttons.Count; i++)
         {
             if (buttons[i] == null) continue;
