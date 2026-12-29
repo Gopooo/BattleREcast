@@ -44,7 +44,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 SAVE_FILE = os.path.join(BASE_DIR, "save.json")
 OPTIONS_FILE = os.path.join(BASE_DIR, "options.json")
-SERVER_VERSION = "1.12.3"
+SERVER_VERSION = "1.13.0"
 
 
 def load_options():
@@ -172,9 +172,32 @@ def load_extra_cards():
     return cards
 
 
+def load_single_cards():
+    """Cartes seules (<nom>.card) : une carte de deck pour un personnage du jeu ou pour tous. Identifiant -> fiche."""
+    cards = {}
+    for folder in extra_card_folders():
+        try:
+            names = sorted(n for n in os.listdir(folder) if n.lower().endswith(".card"))
+        except OSError:
+            continue
+        for name in names:
+            try:
+                with open(os.path.join(folder, name), encoding="utf-8-sig") as f:
+                    card = dict(json.load(f), key=name[:-5])
+            except (OSError, ValueError, TypeError) as e:
+                print("Carte seule illisible :", name, e)
+                continue
+            if re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", str(card.get("id", ""))):
+                cards.setdefault(card["id"], card)
+            else:
+                print("Carte seule sans identifiant :", name)
+    return cards
+
+
 EXTRA_CARDS = load_extra_cards()
+SINGLE_CARDS = load_single_cards()
 EXTRA_CARD_TYPES = {"OffensiveSpell": 1, "DefensiveSpell": 2, "OffensiveEquipment": 4, "DefensiveEquipment": 8, "Relic": 512}
-EXTRA_ELEMENTS = {"AIR": 1, "EARTH": 2, "FIRE": 4, "LIFE": 8, "MAGIC": 16, "TECH": 32, "UNDEAD": 64, "WATER": 128}
+EXTRA_ELEMENTS = {"AIR": 1, "EARTH": 2, "FIRE": 4, "LIFE": 8, "MAGIC": 16, "TECH": 32, "UNDEAD": 64, "WATER": 128, "NONE": 256}
 
 
 def with_extra_cards(text):
@@ -199,6 +222,15 @@ def with_extra_cards(text):
                 "IsCollectable": False, "SetId": 1}, separators=(",", ":")))      # jamais dans les packs : elle est donnée avec le personnage
         if not card.get("cards"):
             text = re.sub(r'("LimitedToCharacter":\[[^\]]*"' + copy + '")', r'\1,"' + def_id + '"', text)
+    for def_id, card in list(SINGLE_CARDS.items()):
+        if def_id in text:
+            del SINGLE_CARDS[def_id]
+            continue
+        text += '\n09-13 00:00:00.000  0  0 I Unity   : BATTLECAST_CARDDEF | %s | %s\n' % (def_id, json.dumps({
+            "CardType": EXTRA_CARD_TYPES.get(card.get("CardType"), 1), "GemCost": int(card.get("GemCost", 0)),
+            "Element": EXTRA_ELEMENTS.get(str(card.get("Element", "")).upper(), 0), "LimitedToCharacter": card.get("LimitedToCharacter") or None,
+            "IsEligibleForAutoPopulation": False, "IsBasic": False, "CardRarity": card.get("CardRarity", "common"),
+            "IsCollectable": False, "SetId": 1}, separators=(",", ":")))      # jamais dans les packs : toujours possédée
     return text
 
 # ============================================================
@@ -582,6 +614,8 @@ def load_definitions():
 ALL_CHARACTERS, ALL_CARDS, COLLECTABLE_CARDS = load_definitions()
 
 print("Personnages détectés :", len(ALL_CHARACTERS))
+if SINGLE_CARDS:
+    print("Cartes seules :", ", ".join(str(c.get("Title", d)) for d, c in SINGLE_CARDS.items()))
 if EXTRA_CARDS:
     print("Cartes en plus :", ", ".join(c.get("name", d) for d, c in EXTRA_CARDS.items()))
 print("Cartes totales détectées :", len(ALL_CARDS))
@@ -3005,7 +3039,7 @@ if OWNED_CHARACTERS is None:
 
 
 def get_extra_deck_card_ids():
-    return [d for card in EXTRA_CARDS.values() for d in card["deck"] if d in ALL_CARDS]
+    return [d for card in EXTRA_CARDS.values() for d in card["deck"] if d in ALL_CARDS] + [d for d in SINGLE_CARDS if d in ALL_CARDS]
 
 
 def build_digital_card_inventory():
@@ -6512,6 +6546,9 @@ class BattlecastHandler(BaseHTTPRequestHandler):
                     name = "%s_card%d" % (card["key"], deck_card["number"])
                     localization[name] = str(deck_card.get("Title", name))
                     localization[name + "_text"] = str(deck_card.get("Text", ""))
+            for card in SINGLE_CARDS.values():
+                localization[card["key"] + "_plus"] = str(card.get("Title", card["key"]))
+                localization[card["key"] + "_plus_text"] = str(card.get("Text", ""))
             for realm in EXTRA_REALMS:
                 localization.update(realm["texts"])
             # Ce bouton ouvre maintenant la page de la clé (voir CLÉ VUFORIA).

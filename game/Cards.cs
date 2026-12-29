@@ -13,6 +13,8 @@
 //   voice=<dossier> : ses propres sons, mods/sounds/<dossier>/<evenement>.wav (Character_Hit, SwapIn, OnRankUp, OnKnockedOut...)
 //   picture=<image> : <image>.png pour la carte, <image>_avatar.png en combat, <image>_deck.png dans les decks,
 //                     <image>_power.png pour la carte du pouvoir (sinon <image>.png)
+// Carte seule, pour un personnage du jeu ou pour tous : <nom>.card, une fiche comme celles du jeu (JSON), avec son propre "id", "Title" et
+// "Text". "LimitedToCharacter" donne le personnage. Son image est <PortraitMaterialOrTexturePaths>.png. Ses effets qui durent : *.buff
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -26,6 +28,7 @@ public static class LocalCards
     static Dictionary<string, string> copied;                           // image -> nom du portrait copie
     static Dictionary<string, Texture2D> pictures;
     static Dictionary<string, Material> materials;
+    static List<string> singles;                                       // images des cartes seules
 
     static string Folder { get { return Path.Combine(Application.persistentDataPath, "mods/cards"); } }
 
@@ -35,6 +38,7 @@ public static class LocalCards
         copied = new Dictionary<string, string>();
         pictures = new Dictionary<string, Texture2D>();
         materials = new Dictionary<string, Material>();
+        singles = new List<string>();
         LocalLooks.Clear();
         try
         {
@@ -44,6 +48,14 @@ public static class LocalCards
             {
                 try { Add(all, File.ReadAllText(files[i])); }
                 catch (Exception e) { Debug.LogException(e); }          // une carte abimee n'empeche pas les autres
+            }
+            files = Directory.GetFiles(Folder, "*.buff");
+            for (int i = 0; i < files.Length; i++) Buff(all, Path.GetFileName(files[i]));
+            files = Directory.GetFiles(Folder, "*.card");
+            for (int i = 0; i < files.Length; i++)
+            {
+                try { Single(all, files[i]); }
+                catch (Exception e) { Debug.LogException(e); }
             }
         }
         catch (Exception e) { Debug.LogException(e); }                  // au pire, le jeu d'origine
@@ -108,6 +120,18 @@ public static class LocalCards
         card.IsCollectable = true;
         card.SetId = 1;
         return card;
+    }
+
+    // Carte seule. Ses textes viennent du serveur, sous les cles <nom>_plus et <nom>_plus_text.
+    static void Single(Dictionary<string, DefinitionBase> all, string file)
+    {
+        CardDefinition card = (CardDefinition)JsonConvert.DeserializeObject(File.ReadAllText(file), typeof(CardDefinition));
+        if (card == null || card.Id == null || card.Id.Length != 36 || card.OnDropCardJson == null || all.ContainsKey(card.Id)) return;
+        string key = Path.GetFileNameWithoutExtension(file);
+        card.CardName = key + "_plus";
+        card.CardDescription = key + "_plus_text";
+        if (card.PortraitMaterialOrTexturePaths != null) singles.AddRange(card.PortraitMaterialOrTexturePaths);
+        all.Add(card.Id, card);
     }
 
     // Effet qui dure (piege, bonus, degats plus tard) : fiche ecrite comme celles du jeu, posee par l'action AddBuff avec son "id".
@@ -223,8 +247,10 @@ public static class LocalCards
     public static UnityEngine.Object Picture(string bundle, string path, Type type)
     {
         if (path != null && path.Contains("/realm_") && type != typeof(Material) && type.IsAssignableFrom(typeof(Texture2D))) return LocalRealms.Picture(Path.GetFileNameWithoutExtension(path));
-        if (copied == null || copied.Count == 0 || path == null) return null;
+        if (copied == null || path == null) return null;
         string name = Path.GetFileNameWithoutExtension(path), found = null;
+        if (singles.Contains(name)) return type != typeof(Material) && type.IsAssignableFrom(typeof(Texture2D)) && File.Exists(Path.Combine(Folder, name + ".png")) ? Image(name, "") : null;
+        if (copied.Count == 0) return null;
         bool power = path.Contains("SpecialAbilities/");
         if (power && name.EndsWith("_SA")) name = name.Substring(0, name.Length - 3);     // suffixe du jeu pour l'image d'un pouvoir
         foreach (string face in copied.Keys) if (name.StartsWith(face + "_card"))
