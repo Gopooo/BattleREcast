@@ -1,6 +1,7 @@
 // Sons et effets mis par le joueur, appeles depuis les attaques des cartes en plus (fichiers .json) :
 //   PlaySFX   "Name": "mods/cynder/cri"                 -> mods/sounds/cynder/cri.wav (16 bits)
 //   SpawnVFX  "VfxName": "mods/flashwing/cynder_ghost"  -> prefab cynder_ghost dans le fichier du personnage flashwing
+//   buff      "BuffUIObject": "mods/fiest_rh/fiest_gear" -> objet montre au milieu de l'ecran quand le Gear est joue
 //             (noms en "arrow_", "beam_", "timed_" : voir Arrow ; animation : AnimationClip <nom>_anim dans le meme fichier)
 using System;
 using System.Collections.Generic;
@@ -51,7 +52,7 @@ public static class LocalMods
                 for (int k = 0; k < part.Length; k++)
                 {
                     if (!part[k].StartsWith("mods/")) continue;
-                    if (k > 1 && part[k - 2] == "VfxName") Prefab(part[k].Substring(5)); else Clip(part[k]);
+                    if (k > 1 && (part[k - 2] == "VfxName" || part[k - 2] == "BuffUIObject")) Prefab(part[k].Substring(5)); else Clip(part[k]);
                     n++;
                 }
             }
@@ -126,6 +127,15 @@ public static class LocalMods
         play.clip = clip;
         play.playAutomatically = true;
         return effect;
+    }
+
+    // Debut de ClientBuffInstance.get_UIPrefab : objet d'un Gear, que le jeu montre au milieu de l'ecran puis pose pres du
+    // personnage. "BuffUIObject": "mods/fiest_rh/fiest_gear" ; null pour ceux du jeu.
+    public static GameObject Gear(string name)
+    {
+        if (name == null || !name.StartsWith("mods/")) return null;
+        try { return Prefab(name.Substring(5)); }
+        catch (Exception e) { Debug.LogException(e); return null; }
     }
 
     public static float AddVoice(string folder, float lender)
