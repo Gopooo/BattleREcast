@@ -5099,6 +5099,7 @@ FRIENDS_DATA.update(load_friends())
 # WebSocket ouverte (/presence) pour savoir qui est en ligne et recevoir les défis.
 PLACES = ("AWAY", "MENU", "IN_MATCH", "SCANNING")
 CHALLENGE_SECONDS = 30              # choix de ce serveur : la durée d'origine n'est pas connue
+CHALLENGE_ACCEPTED_SECONDS = 900    # ensuite : le choix des personnages, puis la partie
 CHALLENGE = {}                      # vide, ou le défi en cours
 CHALLENGE_SEEN = []
 GAME = {"links": [], "place": None, "last": -999}
@@ -5249,7 +5250,8 @@ def challenge_event(event):
     game_event(event, challenge={
         "challengerId": other if CHALLENGE["incoming"] else me, "challengeTargetId": me if CHALLENGE["incoming"] else other,
         "challengeId": CHALLENGE["id"], "createTime": CHALLENGE["made"],
-        "expiryTime": CHALLENGE["made"] + CHALLENGE_SECONDS * 1000})
+        # le jeu annule un défi dont l'heure est passée, même accepté : une fois accepté, il faut le temps de choisir ses cartes
+        "expiryTime": CHALLENGE["made"] + (CHALLENGE_ACCEPTED_SECONDS if CHALLENGE["accepted"] else CHALLENGE_SECONDS) * 1000})
 
 
 def new_challenge(friend, challenge_id, incoming):
@@ -5290,7 +5292,7 @@ def challenge_from_game(detail):
             send_challenge("create")
         elif CHALLENGE and detail.get("challengeId") == CHALLENGE["id"]:
             if what == 1 and CHALLENGE["incoming"] and not CHALLENGE["accepted"]:
-                CHALLENGE["accepted"], CHALLENGE["until"] = True, time.monotonic() + 900
+                CHALLENGE["accepted"], CHALLENGE["until"] = True, time.monotonic() + CHALLENGE_ACCEPTED_SECONDS
                 send_challenge("accept")
                 challenge_event("CHALLENGE_STARTED")
                 print("[AMIS] défi accepté", flush=True)
@@ -5317,7 +5319,7 @@ def challenge_from_friend(friend, content):
             print("[AMIS]", friend.name, "te défie !", flush=True)
         elif CHALLENGE and challenge_id == CHALLENGE["id"] and CHALLENGE["friend"] == friend.entry["id"]:
             if what == "accept" and not CHALLENGE["incoming"] and not CHALLENGE["accepted"]:
-                CHALLENGE["accepted"], CHALLENGE["until"] = True, time.monotonic() + 900
+                CHALLENGE["accepted"], CHALLENGE["until"] = True, time.monotonic() + CHALLENGE_ACCEPTED_SECONDS
                 challenge_event("CHALLENGE_ACCEPTED")
                 print("[AMIS]", friend.name, "accepte le défi", flush=True)
             elif what in ("decline", "cancel"):
