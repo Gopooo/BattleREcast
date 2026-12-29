@@ -91,6 +91,8 @@ The game and the mods are separate: a new mod never needs a new APK, and without
 
 Each mod can be turned off or deleted there. **Use mods** turns them all off at once. When two mods hold the same file, the last one turned on is used, and the other one comes back when it is turned off.
 
+**Files you copied by hand before** are still used. **Sort into mods** turns them into one mod per character and per realm, plus one for the stages, the music and the single cards. No file is moved or lost.
+
 ### Make a mod
 
 A mod is a `.zip` with one or more of the folders `cards`, `battlemode`, `sounds`, `music`, `stages` and `realms`, described below. Add a `mod.txt` next to them:

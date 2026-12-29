@@ -126,8 +126,23 @@ public class ModsActivity extends Activity {
         page.addView(all);
 
         for (final ModStore.Mod mod : mods) page.addView(card(mod, mods, white, grey));
-        if (byHand > 0) page.addView(padded(text(byHand + (byHand > 1 ? " other files were" : " other file was") + " copied by hand into the mods folder. They are used too.", 14, grey)));
-        if (mods.isEmpty()) page.addView(padded(text("No mod yet. Copy a .zip to this device, for example in Downloads, then tap \"Add a mod\".", 16, grey)));
+        if (byHand > 0) {
+            LinearLayout loose = row();
+            loose.setPadding(0, px(12), 0, 0);
+            loose.addView(text(byHand + (byHand > 1 ? " files were" : " file was") + " copied by hand into the mods folder. The game uses them too. Sort them to turn each character on and off.", 14, grey), wide());
+            loose.addView(button("Sort into mods", new View.OnClickListener() {
+                @Override public void onClick(View view) {
+                    work("Sorting...", new Work() {
+                        @Override public String run() throws IOException {
+                            int made = store.sort();
+                            return made == 0 ? "Nothing to sort." : made + (made > 1 ? " mods made." : " mod made.") + " No file was moved.";
+                        }
+                    });
+                }
+            }));
+            page.addView(loose, page.getChildCount() - mods.size());
+        }
+        if (mods.isEmpty() && byHand == 0) page.addView(padded(text("No mod yet. Copy a .zip to this device, for example in Downloads, then tap \"Add a mod\".", 16, grey)));
         page.addView(padded(text("Only add mods from people you trust. A deck that uses the cards of a mod loses them while the mod is off.", 13, grey)));
     }
 
