@@ -17,7 +17,7 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 - Story mode, versus against the computer, collection, decks, packs, daily spin, quests, featured cards, shop
 - **On a phone without a PC**: the server is inside the game
 - **Multiplayer**: two people, on the same network or far apart, play a real versus match. Wins, XP and quests count for both
-- **Free Play**: a battle against the computer where you choose the stage, the music, the enemies and their level. Tap the right or the left half of STAGE and MUSIC for the next or the previous one: the stage is shown on the picture. The mod [`Stage_gallery.zip`](mod-examples/Stage_gallery.zip) shows them all on full pages instead
+- **Free Play**: a battle against the computer where you choose the stage, the music, the enemies and their level. Tap the right or the left half of STAGE and MUSIC for the next or the previous one: the stage is shown on the picture. The mod [`Stage_gallery.zip`](mod-examples/Stage_gallery.zip) shows them all on full pages instead, and [`Stage_photos.zip`](mod-examples/Stage_photos.zip) takes the pictures of the 10 stages of the game, without the characters, during your next battle
 - **All the characters**: with **unlock all**, the enemies and the bosses can be in your team too
 - **Missing relief repaired**: a shader of the original game never compiled, so the relief of some characters (Eruptor, Stealth Elf, Hex...) was in the files but never shown. `BattlecastBuilder.exe` repairs it with the game's own code and textures. Untick the box in the builder to keep the graphics exactly as they were
 - **HD graphics** and **the real Kaos**, if you also have the iPad version of the game (see below)
