@@ -244,7 +244,7 @@ public class ModsActivity extends Activity {
     /** Le menu déroulant : une sorte de mods à la fois. */
     private void menu(View under, final int[] counts) {
         final List<Integer> kinds = new ArrayList<Integer>();
-        for (int i = 0; i < counts.length; i++) if (i < 5 || counts[i] > 0) kinds.add(i);
+        for (int i = 0; i < counts.length; i++) if (i < 6 || counts[i] > 0) kinds.add(i);
         final ListPopupWindow list = new ListPopupWindow(this);
         list.setAnchorView(under);
         list.setWidth(Math.max(under.getWidth(), px(250)));
@@ -276,6 +276,15 @@ public class ModsActivity extends Activity {
     private View.OnClickListener every(final boolean on) {
         return new View.OnClickListener() {
             @Override public void onClick(View view) {
+                StringBuilder names = new StringBuilder();
+                if (on) for (ModStore.Mod mod : shown) if (!mod.on && ModStore.hasCode(mod)) names.append(names.length() > 0 ? ", " : "").append(mod.name);
+                if (names.length() == 0) all();
+                else warn(names.toString(), new Runnable() {
+                    @Override public void run() { all(); }
+                });
+            }
+
+            private void all() {
                 work(on ? "Turning them on..." : "Turning them off...", new Work() {
                     @Override public String run() throws IOException {
                         store.setEach(mods, new ArrayList<ModStore.Mod>(shown), on, progress());
@@ -324,6 +333,17 @@ public class ModsActivity extends Activity {
     private final ModCard.Tap tap = new ModCard.Tap() {
         @Override public void toggle(final ModCard card) {
             if (working || !card.enabled) return;
+            if (!card.on && ModStore.hasCode(card.mod)) {
+                warn(card.mod.name, new Runnable() {
+                    @Override public void run() { change(card); }
+                });
+                return;
+            }
+            change(card);
+        }
+
+        private void change(final ModCard card) {
+            if (working) return;
             working = card.busy = true;
             card.invalidate();
             final boolean on = !card.on;
@@ -364,6 +384,15 @@ public class ModsActivity extends Activity {
             }).show();
         }
     };
+
+    /** Avant d'activer du code. */
+    private void warn(String name, final Runnable yes) {
+        new AlertDialog.Builder(this).setTitle("This mod contains code").setMessage("\"" + name + "\" changes how the game works. Its code can do anything the game can do, such as reading or deleting your save. "
+                + "Turn it on only if you trust the person who made it.\n\nIf the game no longer starts, tap Mods on the start screen and turn it off.")
+                .setNegativeButton("Keep it off", null).setPositiveButton("Turn it on", new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface dialog, int which) { yes.run(); }
+        }).show();
+    }
 
     private void say(String words) {
         new AlertDialog.Builder(this).setMessage(words).setPositiveButton("OK", null).show();
@@ -651,9 +680,15 @@ public class ModsActivity extends Activity {
     /** "Added and on: Fiesta, Smolderdash." et la liste s'ouvre au bon endroit. */
     private String added(List<ModStore.Mod> made) {
         kind = ModStore.kind(made.get(0));
-        StringBuilder names = new StringBuilder("Added and on: ");
-        for (int i = 0; i < made.size() && i < 12; i++) names.append(i > 0 ? ", " : "").append(made.get(i).name);
-        return names.append(made.size() > 12 ? " and " + (made.size() - 12) + " more." : ".").toString();
+        StringBuilder on = new StringBuilder(), off = new StringBuilder();
+        int more = 0;
+        for (ModStore.Mod mod : made) {
+            StringBuilder names = mod.on ? on : off;
+            if (names.length() > 300) more++;
+            else names.append(names.length() > 0 ? ", " : "").append(mod.name);
+        }
+        return (on.length() > 0 ? "Added and on: " + on + (more > 0 ? " and " + more + " more" : "") + "." : "")
+                + (off.length() > 0 ? (on.length() > 0 ? "\n\n" : "") + "Added, but still off because it contains code: " + off + ". Tap its card to turn it on." : "");
     }
 
     private String add(Uri uri, String name) throws IOException {

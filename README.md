@@ -89,13 +89,13 @@ The game and the mods are separate: a new mod never needs a new APK, and without
 2. Tap **Add a mod**. The mods already on the device, for example in Downloads, are listed there: tap **Add** next to one. **Browse files** and **Another app** look elsewhere. On BlueStacks, **Import from Windows** opens its Media Manager to take a `.zip` from the PC
 3. Tap **Play**
 
-The menu shows one kind at a time: Skylanders, single cards, stages, music, realms. A `.zip` with several characters, stages or cards becomes one mod for each of them. Each mod can be turned off or deleted there. **Use mods** turns them all off at once. When two mods hold the same file, the last one turned on is used, and the other one comes back when it is turned off.
+The menu shows one kind at a time: Skylanders, single cards, stages, music, realms, game changes. A `.zip` with several characters, stages or cards becomes one mod for each of them. Each mod can be turned off or deleted there. **Use mods** turns them all off at once. When two mods hold the same file, the last one turned on is used, and the other one comes back when it is turned off.
 
 **Files you copied by hand before** are still used. **Sort into mods** turns them into one mod per character, stage, card and realm, plus one for the music. No file is moved or lost.
 
 ### Make a mod
 
-A mod is a `.zip` with one or more of the folders `cards`, `battlemode`, `sounds`, `music`, `stages` and `realms`, described below. Add a `mod.txt` next to them:
+A mod is a `.zip` with one or more of the folders `cards`, `battlemode`, `sounds`, `music`, `stages`, `realms` and `code`, described below. Add a `mod.txt` next to them:
 
 ```
 name=My mod
@@ -106,7 +106,23 @@ about=One line about it
 
 A picture named `mod.png` next to it is shown on the mod's card. Without it, the picture of the character is used.
 
-A `.zip` with the same `name` replaces the older version. Only data files are taken: `.txt .json .card .buff .csv .png .jpg .wav .ogg .mp3 .slq .shq .sab .unity3d .bin`.
+A `.zip` with the same `name` replaces the older version. Only data files are taken: `.txt .json .card .buff .csv .png .jpg .wav .ogg .mp3 .slq .shq .sab .unity3d .bin`, and `.dll` in `code` only.
+
+### Make a mod with code
+
+A mod can also change how the game works. Put a .NET 3.5 library in `code/<name>.dll`, compiled in C# with the `Assembly-CSharp.dll` and `UnityEngine.dll` of your own APK (`assets/bin/Data/Managed`). The game looks for a public class named `Mod` in it, and calls the methods you wrote among these:
+
+| Method (`public static`) | When |
+|---|---|
+| `void Start()` | Once, when the game starts |
+| `void Frame()` | On every frame |
+| `void Level(string scene)` | A scene has been loaded |
+| `void Settings(SettingsPanel panel)` | The settings open. `LocalMusic.Add(panel, name, text, action)` adds a button |
+| `bool Music(AudioManager manager, string name, float volume)` | A music is about to start. Return `true` for silence |
+
+From there, all the classes and objects of the game can be used. Errors are written in the Android log with the word `MODCODE`. A full example is in [`mod-examples/music_button`](mod-examples/music_button), ready to add with [`Music_button.zip`](mod-examples/Music_button.zip).
+
+A mod with code is always added turned off, and the game warns before turning it on: only use code from people you trust.
 
 ### What the folders hold
 
@@ -147,7 +163,7 @@ Extra stages for Free Play go in `mods/stages/`: one `<file>.txt` (`name=`, `bas
 
 New story realms go in `mods/realms/<name>/`: an island on the map, its missions, enemy decks and texts, written like the game's own files. The format is described in `game/Realms.cs`.
 
-The music can be turned off in the settings of the main menu (MUSIC: ON / OFF).
+The mod [`Music_button.zip`](mod-examples/Music_button.zip) adds a MUSIC: ON / OFF button to the settings of the main menu.
 
   In these attack files, a sound named `mods/mycard/shout` plays your own `mods/sounds/mycard/shout.wav` (16-bit WAV), and an effect named `mods/flashwing/myeffect` is the prefab `myeffect` in that character's file. A projectile whose name starts with `arrow_` always points at its target. With the `Spot` trajectory, an effect whose name starts with `beam_` is stretched from the attacker to the target, and `timed_` stays in place for its `Duration`. An animation clip named `myeffect_anim` in the same file plays with the effect.
 

@@ -1,4 +1,4 @@
-// Musique : le bouton MUSIC des reglages, et les musiques du joueur pour les stages en plus.
+// Musiques du joueur pour les stages en plus, et boutons en plus dans les reglages.
 //   mods/music/<NOM>.ogg (ou .mp3)      music=<NOM> dans mods/stages/<fichier>.txt : la musique de ce stage
 //                                       ambience=<NOM> : son de fond du stage (vent, lave...), joue doucement avec
 // Le moteur de sons du jeu ne lit que ses propres fichiers : ceux du joueur passent par Unity. Si un fichier ne se lit pas,
@@ -20,11 +20,8 @@ public static class LocalMusic
     static float[] level, since;
     static float volume;                                // celui que le jeu demande
     static bool own;                                    // sa musique a lui : ne pas la remplacer
-    static UILabel label;
 
     static string Folder { get { return Path.Combine(Application.persistentDataPath, "mods/music"); } }
-
-    static bool Off { get { return PlayerPrefs.GetInt("battlecast_music_off", 0) == 1; } }
 
     // Les musiques en plus, sauf les sons de fond (AMB_...).
     public static string[] Names()
@@ -77,7 +74,7 @@ public static class LocalMusic
             End(0);
             End(1);
             if (battle && around != null) Begin(1, around, 0.35f);
-            if (Off) { m.m_previousMusicName = name; return true; }
+            if (LocalCode.Music(m, name, loud)) { m.m_previousMusicName = name; return true; }
             if (!battle || now == null) return false;
             m.StopAllMusic();
             Begin(0, now, loud);
@@ -170,34 +167,16 @@ public static class LocalMusic
 
     // --- Bouton des reglages --------------------------------------------------------------------
 
-    static string Text { get { return Off ? "MUSIC: OFF" : "MUSIC: ON"; } }
-
-    static void Switch()
-    {
-        try
-        {
-            AudioManager m = AudioManager.Instance;
-            m.Play("MenuSelect", false);
-            PlayerPrefs.SetInt("battlecast_music_off", Off ? 0 : 1);
-            PlayerPrefs.Save();
-            string name = m.m_previousMusicName;
-            if (Off) { m.StopAllMusic(); m.m_previousMusicName = name; }
-            else if (!string.IsNullOrEmpty(name)) Game(name);
-        }
-        catch (Exception e) { Debug.LogException(e); }
-        if (label != null) label.text = Text;
-    }
-
-    // Debut de SettingsPanel.Start : un bouton de plus sous les autres, copie de celui des images par seconde. Le cadre s'allonge.
+    // Debut de SettingsPanel.Start : le bouton MODS, puis ceux des mods.
     public static void Button(SettingsPanel panel)
     {
         try
         {
-            label = Add(panel, "LocalMusicButton", Text, new EventDelegate.Callback(Switch));
             // L'ecran des mods (phone/java, ModsActivity) n'existe que dans la version avec le serveur dans le jeu, qui cree ce dossier.
             if (Directory.Exists(Path.Combine(Application.persistentDataPath, "mods_store"))) Add(panel, "LocalModsButton", "MODS", new EventDelegate.Callback(OpenMods));
         }
         catch (Exception e) { Debug.LogException(e); }          // au pire, pas de bouton
+        LocalCode.Settings(panel);
     }
 
     // Adresse que seul notre ecran sait ouvrir (phone/make_manifest.py) : jamais un navigateur.
@@ -207,7 +186,8 @@ public static class LocalMusic
         Application.OpenURL("battlecast://mods");
     }
 
-    static UILabel Add(SettingsPanel panel, string name, string words, EventDelegate.Callback action)
+    // Un bouton de plus sous les autres, copie de celui du site. Le cadre s'allonge. Renvoie son texte.
+    public static UILabel Add(SettingsPanel panel, string name, string words, EventDelegate.Callback action)
     {
         UIButton model = panel.m_websiteButton;
         Transform a = model.transform, room = a.parent;

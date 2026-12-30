@@ -51,7 +51,7 @@ static partial class LocalCamera
     // Appele par OnGUI, plusieurs fois par image ; la camera ne bouge que pendant l'affichage, une fois par image.
     public static void Draw()
     {
-        if (Event.current.type == EventType.Repaint) { LocalMusic.Tick(); LocalRealms.Tick(); LocalEffects.Tick(on ? eye : null); }
+        if (Event.current.type == EventType.Repaint) { LocalCode.Frame(); LocalMusic.Tick(); LocalRealms.Tick(); LocalEffects.Tick(on ? eye : null); }
         if (!Fighting) { if (on) Stop(); Finish(); return; }
         if (Event.current.type == EventType.Layout) LocalStages.Photo();
         GameObject window = GUIManager.Instance == null ? null : GUIManager.Instance.m_confirmationPanel;

@@ -32,7 +32,7 @@ import java.util.zip.ZipFile;
  * "mods_off" : tous les mods sont coupés d'un coup, le jeu est celui d'origine.
  */
 final class ModStore {
-    static final String[] FOLDERS = {"cards", "battlemode", "sounds", "music", "stages", "realms"};
+    static final String[] FOLDERS = {"cards", "battlemode", "sounds", "music", "stages", "realms", "code"};
     private static final String[] TYPES = {"txt", "json", "card", "buff", "csv", "png", "jpg", "wav", "ogg", "mp3", "slq", "shq", "sab", "unity3d", "bin"};
     private static final int MOST_FILES = 20000;
     private static final long BIGGEST = 4L << 30;
@@ -201,11 +201,18 @@ final class ModStore {
         return look;
     }
 
-    static final String[] KINDS = {"SKYLANDERS", "SINGLE CARDS", "STAGES", "MUSIC", "REALMS", "OTHER FILES"};
+    static final String[] KINDS = {"SKYLANDERS", "SINGLE CARDS", "STAGES", "MUSIC", "REALMS", "GAME CHANGES", "OTHER FILES"};
+
+    /** Ce mod contient du code, qui peut tout faire dans le jeu : jamais activé sans prévenir. */
+    static boolean hasCode(Mod mod) {
+        for (String file : mod.files) if (in(file.toLowerCase(Locale.ROOT), "code", ".dll")) return true;
+        return false;
+    }
 
     static int kind(Mod mod) {
+        if (hasCode(mod)) return 5;
         String what = contents(mod);
-        return what.contains("character") ? 0 : what.contains("realm") ? 4 : what.contains("stage") ? 2 : what.contains("music") ? 3 : what.contains("card") ? 1 : 5;
+        return what.contains("character") ? 0 : what.contains("realm") ? 4 : what.contains("stage") ? 2 : what.contains("music") ? 3 : what.contains("card") ? 1 : 6;
     }
 
     /** "2 characters, 12 cards, 1 stage" */
@@ -227,6 +234,7 @@ final class ModStore {
         add(text, stages, "stage");
         add(text, realms.size(), "realm");
         add(text, music, "music track");
+        if (hasCode(mod)) text.append(text.length() > 0 ? ", " : "").append("code");
         if (text.length() == 0) add(text, mod.files.size(), "file");
         return text.toString();
     }
@@ -395,7 +403,7 @@ final class ModStore {
         }
         Map<String, Integer> users = new HashMap<String, Integer>();
         for (Set<String> mine : made.values()) for (String one : mine) users.put(one, users.containsKey(one) ? users.get(one) + 1 : 1);
-        Set<String> shared = new TreeSet<String>(), music = new TreeSet<String>(), other = new TreeSet<String>();
+        Set<String> shared = new TreeSet<String>(), music = new TreeSet<String>(), code = new TreeSet<String>(), other = new TreeSet<String>();
         for (Set<String> mine : made.values()) for (java.util.Iterator<String> i = mine.iterator(); i.hasNext(); ) {
             String one = i.next();
             if (users.get(one) < 2) continue;
@@ -406,6 +414,7 @@ final class ModStore {
             if (users.containsKey(file)) continue;
             String[] part = file.split("/");
             if (part[0].equals("music")) music.add(file);
+            else if (part[0].equals("code")) code.add(file);
             else if (part[0].equals("realms") && part.length > 2) {
                 File words = at(from, "realms/" + part[1] + "/texts.json");
                 java.util.regex.Matcher island = java.util.regex.Pattern.compile("\"island_[^\"]*\"\\s*:\\s*\"([^\"\\\\]+)\"").matcher(words.isFile() ? text(words) : "");
@@ -420,6 +429,7 @@ final class ModStore {
             other.clear();
         }
         put(made, start + "Music", music);
+        put(made, start + "Code", code);
         put(made, start + SHARED, shared);
         put(made, start + "Other files", other);
         for (java.util.Iterator<Set<String>> i = made.values().iterator(); i.hasNext(); ) if (i.next().isEmpty()) i.remove();
@@ -659,8 +669,11 @@ final class ModStore {
             remove(place);
             if (!fresh.renameTo(place)) throw new IOException("cannot write " + place);
             save(mod);
+            if (hasCode(mod) && units(mod) == 0) return java.util.Collections.singletonList(mod);     // l'écran demande d'abord
             set(mod, true);
-            return split(mod, true);
+            List<Mod> parts = split(mod, true);
+            for (Mod part : parts) if (hasCode(part)) set(part, false);
+            return parts;
         } finally {
             zip.close();
             remove(fresh);
@@ -746,6 +759,7 @@ final class ModStore {
         if (!known) return false;
         for (String one : part) if (one.length() == 0 || one.startsWith(".") || one.matches(".*[\\x00-\\x1f:*?\"<>|\\\\].*")) return false;
         String last = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        if (last.equals("dll")) return in(name.toLowerCase(Locale.ROOT), "code", ".dll");     // du code : nulle part ailleurs
         for (String type : TYPES) if (last.equals(type)) return true;
         return false;
     }
