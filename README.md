@@ -127,6 +127,26 @@ From there, all the classes and objects of the game can be used. Errors are writ
 
 Code can also add new actions for cards. [`mod-examples/health_swap`](mod-examples/health_swap) adds `SwapHealth` to the list of the game (`Damage`, `Heal`, `DrawCards`...) and a card that uses it. Both are in [`Health_Swap.zip`](mod-examples/Health_Swap.zip). Against a friend, both players need the same mod. For this, compile with the `Assembly-CSharp.dll` of the APK made by the builder.
 
+#### Change any function of the game
+
+More than 10,000 functions of the game have a door: a mod can step in before them, change what they receive, replace them, or change their result.
+
+```csharp
+public static void Start()
+{
+    LocalDoors.On(typeof(ServerAgent), "ChangeHpValue", new Converter<object[], object>(Hit));
+}
+
+static object Hit(object[] a)              // a[0]: the object (except for a static function), then its arguments
+{
+    int change = (int)a[1];
+    if (change < 0) a[1] = change * 2;     // change an argument
+    return LocalDoors.Go;                  // the function of the game goes on
+}
+```
+
+Return anything else than `LocalDoors.Go` to replace the function: it is its result (`null` if it has none). `LocalDoors.Original(a)` runs the one of the game and returns its result. This example is in [`Double_damage.zip`](mod-examples/Double_damage.zip). [`Show_FPS.zip`](mod-examples/Show_FPS.zip) shows whether a mod slows the game down. Constructors, very small functions, generic ones and those with `ref` or `out` have no door.
+
 A mod with code is always added turned off, and the game warns before turning it on: only use code from people you trust.
 
 ### What the folders hold
