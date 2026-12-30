@@ -91,10 +91,8 @@ def telephone(src, target=25):
         x.start('activity', [('theme', R, 0x01030007), ('label', R, label), ('name', S, 'local.battlecast.StartActivity'), ('exported', B, -1), ('screenOrientation', I, 6), ('configChanges', F, 0x40000fff)]),
         x.start('intent-filter', []), x.start('action', [('name', S, 'android.intent.action.MAIN')]), x.end('action'),
         x.start('category', [('name', S, 'android.intent.category.LAUNCHER')]), x.end('category'), x.end('intent-filter'), x.end('activity'),
-        # les mods du joueur : une deuxième icône
+        # les mods du joueur : pas d'icône à lui (certains accueils lui donnaient le nom et l'image du jeu)
         x.start('activity', [('theme', R, 0x01030007), ('label', S, 'Battlecast Mods'), ('name', S, 'local.battlecast.ModsActivity'), ('exported', B, -1), ('screenOrientation', I, 6), ('configChanges', F, 0x40000fff)]),
-        x.start('intent-filter', []), x.start('action', [('name', S, 'android.intent.action.MAIN')]), x.end('action'),
-        x.start('category', [('name', S, 'android.intent.category.LAUNCHER')]), x.end('category'), x.end('intent-filter'),
         # battlecast://mods : le bouton MODS du jeu (game/Music.cs)
         x.start('intent-filter', []), x.start('action', [('name', S, 'android.intent.action.VIEW')]), x.end('action'),
         x.start('category', [('name', S, 'android.intent.category.DEFAULT')]), x.end('category'), x.start('data', [('scheme', S, 'battlecast')]), x.end('data'), x.end('intent-filter'), x.end('activity'),

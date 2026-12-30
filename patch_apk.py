@@ -21,7 +21,7 @@ PHONE = os.path.join(HERE, "battlecast-phone.zip")      # server engine for Andr
 PHONE_URL = "http://127.0.0.1:8000"     # the phone itself
 PHONE_FILES = ("server.py", "battlecast-definitions.txt", "localization.json")
 MANIFEST = "AndroidManifest.xml"
-SHA_MANIFEST = "a6e8de067015e1ff9468d7474de52f3ec420d39b4befcea3a775f71d706c40d5"
+SHA_MANIFEST = "d1e7356a5ad35a38bef56f1bcd2ab61f4748c2a53243298c8197ab764ed535a4"
 OLD_URL = "https://orca-gate.prod.beachheadstudio.com"
 LOCAL_URL = "http://10.0.2.2:8000"      # the PC, seen from BlueStacks
 
