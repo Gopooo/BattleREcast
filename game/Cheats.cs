@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using BattleMode;
 using UnityEngine;
 
-static partial class LocalCamera
+public static partial class LocalCamera
 {
     static bool open, small;                            // menu ouvert ; range dans un petit bouton
     static GameObject door2;                            // bouton DEBUG CHEATS de la fenetre
@@ -51,7 +51,7 @@ static partial class LocalCamera
         if (door2 != null && door2.activeInHierarchy && !Offline) door2.SetActive(false);
         if (asking && door2 == null && !plain2)
         {
-            try { door2 = Door("DEBUG CHEATS", false, true, new EventDelegate.Callback(Open)); }
+            try { door2 = Door("DEBUG CHEATS", FreeCam == null, true, new EventDelegate.Callback(Open)); }
             catch (Exception e) { Debug.LogException(e); }
             plain2 = door2 == null;
         }
@@ -62,7 +62,7 @@ static partial class LocalCamera
         if (asking && plain2 && Hit(0f, 0f, 0.14f, 0.06f, "CHEATS", false)) Open();
         if (small && !open && !on && !asking && Hit(0f, 0.07f, 0.14f, 0.06f, "CHEATS", false)) Open();
         if (!open) return;
-        try { Menu(); }
+        try { Panel(); }
         catch (Exception e) { Debug.LogException(e); note = "Error: " + e.Message; }
     }
 
@@ -97,7 +97,7 @@ static partial class LocalCamera
     static void Allow(bool yes) { Global.GameApplication.Settings.BattleModeVars.ServerAllowDebugCheatCommands.BoolValue = yes; }
 
     // Le doigt est sur le menu ? (la camera libre peut tourner autour pendant qu'on regarde un effet)
-    static bool Covers(Vector2 finger) { return zone.Contains(new Vector2(finger.x, Screen.height - finger.y)); }
+    public static bool Covers(Vector2 finger) { return zone.Contains(new Vector2(finger.x, Screen.height - finger.y)); }
 
     // --- Dessin ----------------------------------------------------------------------------------
 
@@ -115,7 +115,7 @@ static partial class LocalCamera
         GUI.Label(new Rect(ox + x * unit, oy + y * unit, w * unit, h * unit), text, GUI.skin.GetStyle("label"));
     }
 
-    static void Menu()
+    static void Panel()
     {
         // en bas pour regarder les personnages, a droite pour les listes
         bool low = page == 3 || page == 4;
@@ -373,7 +373,7 @@ static partial class LocalCamera
     {
         if (Hit(0.71f, 0.01f, 0.13f, 0.055f, "MINE", !foe)) foe = false;
         if (Hit(0.845f, 0.01f, 0.13f, 0.055f, "ENEMY", foe)) foe = true;
-        if (Hit(0.99f, 0.01f, 0.14f, 0.055f, on ? "STOP CAM" : "FREE CAM", on)) { if (on) Stop(); else Start(); }
+        if (FreeCam != null && Hit(0.99f, 0.01f, 0.14f, 0.055f, on ? "STOP CAM" : "FREE CAM", on)) FreeCam();
         if (note != null && note.Length > 0) Say(0.01f, -0.05f, 1.4f, 0.05f, note);
     }
 

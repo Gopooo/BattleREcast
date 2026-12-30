@@ -1,37 +1,39 @@
-// Free Play : choisir le stage et la musique sur une page entiere, avec l'image des stages, au lieu de les faire defiler un par un.
-// Dessine par-dessus le menu avec les outils simples d'Unity (OnGUI). Le menu du jeu ne recoit pas les doigts pendant ce temps.
+// Mod "Stage gallery": in Free Play, STAGE and MUSIC open a full page, with the pictures of the stages.
+// Drawn over the menu with the simple tools of Unity (OnGUI). The menu of the game gets no touch meanwhile.
 using System;
 using UnityEngine;
 
-static partial class LocalFreePlay
+public static class Mod
 {
-    static int gallery;                             // 0 : fermee, 1 + reglage
+    static int gallery;                             // 0: closed, 1 + setting
     static int page;
-    static Texture2D[] pictures;                    // celles de la page affichee
-    static int loaded;                              // page dont les images sont chargees, -1 : aucune
+    static Texture2D[] pictures;                    // those of the page shown
+    static int loaded;                              // page whose pictures are loaded, -1: none
     static Vector2 pressed;
-    static bool broken;                             // au moindre probleme : comme avant, un choix apres l'autre
+    static bool broken;                             // at the first problem: one choice after the other, as without the mod
     static UICamera[] screens;
     static LayerMask[] masks;
 
-    // Page 0 : les choix du jeu. Ensuite : les stages en plus.
+    // Page 0: the choices of the game. Then the stages added by mods
     static int First(int p, int per, int own) { return p == 0 ? 0 : own + (p - 1) * per; }
 
-    static void OpenGallery(int setting)
+    // STAGE or MUSIC was tapped: true, the page opens instead of going to the next one
+    public static bool Choose(int setting)
     {
-        if (gallery != 0) return;
-        if (broken) { Change(setting); return; }
-        int own = Own(setting), at = Get(setting), per = setting == Stage ? 12 : 28;
+        if (broken) return false;
+        if (gallery != 0) return true;
+        int own = LocalFreePlay.Own(setting), at = LocalFreePlay.Get(setting), per = setting == LocalFreePlay.Stage ? 12 : 28;
         gallery = 1 + setting;
-        page = setting != Stage || at < own ? 0 : 1 + (at - own) / per;
+        page = setting != LocalFreePlay.Stage || at < own ? 0 : 1 + (at - own) / per;
         loaded = -1;
         screens = UnityEngine.Object.FindObjectsOfType<UICamera>();
         masks = new LayerMask[screens.Length];
         for (int i = 0; i < screens.Length; i++) { masks[i] = screens[i].eventReceiverMask; screens[i].eventReceiverMask = 0; }
+        return true;
     }
 
-    // Touche retour, croix, choix fait, ou menu quitte.
-    public static bool CloseGallery()
+    // Back button, cross, choice made, or menu left
+    public static bool Back()
     {
         if (gallery == 0) return false;
         gallery = 0;
@@ -48,8 +50,6 @@ static partial class LocalFreePlay
         loaded = -1;
     }
 
-    static int Own(int setting) { return setting == Stage ? 11 : 14; }
-
     static bool Tap(Rect r, string text, GUIStyle style)
     {
         return GUI.Button(r, text, style) && Vector2.Distance(pressed, Input.mousePosition) < Screen.height * 0.05f;
@@ -57,13 +57,19 @@ static partial class LocalFreePlay
 
     static void Fill(Rect r, Color c) { GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white; }
 
-    static void Gallery()
+    public static void Draw()
     {
         if (gallery == 0) return;
-        if (row == null || !open || !row.activeInHierarchy) { CloseGallery(); return; }
-        int setting = gallery - 1, own = Own(setting), columns = 4, lines = setting == Stage ? 3 : 7, per = columns * lines;
-        string[] all = Choices(setting);
-        int pages = setting == Stage ? 1 + (all.Length - own + per - 1) / per : (all.Length + per - 1) / per, chosen = Get(setting);
+        try { Page(); }
+        catch (Exception e) { Debug.LogException(e); broken = true; Back(); }
+    }
+
+    static void Page()
+    {
+        if (!LocalFreePlay.IsOpen()) { Back(); return; }
+        int setting = gallery - 1, own = LocalFreePlay.Own(setting), columns = 4, lines = setting == LocalFreePlay.Stage ? 3 : 7, per = columns * lines;
+        string[] all = LocalFreePlay.Choices(setting);
+        int pages = setting == LocalFreePlay.Stage ? 1 + (all.Length - own + per - 1) / per : (all.Length + per - 1) / per, chosen = LocalFreePlay.Get(setting);
         float w = Screen.width, h = Screen.height;
         bool paint = Event.current.type == EventType.Repaint;
         if (paint && Input.GetMouseButtonDown(0)) pressed = Input.mousePosition;
@@ -73,8 +79,8 @@ static partial class LocalFreePlay
             if (Mathf.Abs(x) > w * 0.1f && Mathf.Abs(x) > 2f * Mathf.Abs(y)) page = Mathf.Clamp(page + (x < 0f ? 1 : -1), 0, pages - 1);
         }
         if (page >= pages) page = pages - 1;
-        int first = setting == Stage ? First(page, per, own) : page * per, last = setting == Stage && page == 0 ? own : Math.Min(all.Length, first + per);
-        if (setting == Stage && loaded != page && Event.current.type == EventType.Layout)
+        int first = setting == LocalFreePlay.Stage ? First(page, per, own) : page * per, last = setting == LocalFreePlay.Stage && page == 0 ? own : Math.Min(all.Length, first + per);
+        if (setting == LocalFreePlay.Stage && loaded != page && Event.current.type == EventType.Layout)
         {
             Forget();
             loaded = page;
@@ -83,9 +89,7 @@ static partial class LocalFreePlay
             {
                 try
                 {
-                    int n = first + i;
-                    if (n >= own) pictures[i] = LocalStages.Picture(n - own);
-                    else if (n > 0) pictures[i] = LocalStages.Picture(-1 - Prefab(n));
+                    pictures[i] = LocalFreePlay.Picture(first + i);
                 }
                 catch (Exception e) { Debug.LogException(e); }
             }
@@ -98,7 +102,7 @@ static partial class LocalFreePlay
         text.wordWrap = true;
         Fill(new Rect(0f, 0f, w, h), new Color(0.03f, 0.10f, 0.24f, 0.97f));
         text.fontSize = (int)(h / 20f);
-        GUI.Label(new Rect(w * 0.2f, h * 0.015f, w * 0.6f, h * 0.09f), setting == Stage ? "SELECT STAGE" : "SELECT MUSIC", text);
+        GUI.Label(new Rect(w * 0.2f, h * 0.015f, w * 0.6f, h * 0.09f), setting == LocalFreePlay.Stage ? "SELECT STAGE" : "SELECT MUSIC", text);
         button.fontSize = (int)(h / 26f);
         float side = h * 0.13f, left = side, wide = w - 2f * side, high = h * 0.86f;
         bool shut = Tap(new Rect(w - side * 0.92f, h * 0.02f, side * 0.84f, h * 0.085f), "X", button);
@@ -115,7 +119,7 @@ static partial class LocalFreePlay
             if (i == chosen) Fill(new Rect(r.x - edge, r.y - edge, r.width + 2f * edge, r.height + 2f * edge), new Color(1f, 0.80f, 0.15f, 1f));
             Fill(r, new Color(0.10f, 0.30f, 0.58f, 1f));
             Rect name = r;
-            Texture2D picture = setting == Stage && loaded == page && pictures != null && k < pictures.Length ? pictures[k] : null;
+            Texture2D picture = setting == LocalFreePlay.Stage && loaded == page && pictures != null && k < pictures.Length ? pictures[k] : null;
             if (picture != null)
             {
                 GUI.DrawTexture(r, picture, ScaleMode.ScaleAndCrop, false);
@@ -130,12 +134,7 @@ static partial class LocalFreePlay
         if (pages > 1) GUI.Label(new Rect(w * 0.4f, h * 0.965f, w * 0.2f, h * 0.035f), (page + 1) + " / " + pages, text);
         text.alignment = before;
         text.wordWrap = wrap;
-        if (pick >= 0)
-        {
-            PlayerPrefs.SetInt("battlecast_freeplay_" + setting, pick);
-            PlayerPrefs.Save();
-            for (int i = 0; i < Count; i++) Write(i);
-        }
-        if (pick >= 0 || shut) CloseGallery();
+        if (pick >= 0) LocalFreePlay.Set(setting, pick);
+        if (pick >= 0 || shut) Back();
     }
 }

@@ -1,6 +1,6 @@
 // Noms des effets visuels du jeu (battlemode/vfx.sab), tires de l'inventaire des fichiers. Genere, ne pas modifier a la main.
 // D'abord ceux dont aucune utilisation n'a ete trouvee dans le code ni dans les fiches du jeu, puis les autres.
-static partial class LocalCamera
+public static partial class LocalCamera
 {
     const int UnusedParts = 1, UsedParts = 4;
 

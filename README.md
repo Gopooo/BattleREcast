@@ -17,7 +17,7 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 - Story mode, versus against the computer, collection, decks, packs, daily spin, quests, featured cards, shop
 - **On a phone without a PC**: the server is inside the game
 - **Multiplayer**: two people, on the same network or far apart, play a real versus match. Wins, XP and quests count for both
-- **Free Play**: a battle against the computer where you choose the stage, the music, the enemies and their level
+- **Free Play**: a battle against the computer where you choose the stage, the music, the enemies and their level. Tap the right or the left half of STAGE and MUSIC for the next or the previous one: the stage is shown on the picture. The mod [`Stage_gallery.zip`](mod-examples/Stage_gallery.zip) shows them all on full pages instead
 - **All the characters**: with **unlock all**, the enemies and the bosses can be in your team too
 - **Missing relief repaired**: a shader of the original game never compiled, so the relief of some characters (Eruptor, Stealth Elf, Hex...) was in the files but never shown. `BattlecastBuilder.exe` repairs it with the game's own code and textures. Untick the box in the builder to keep the graphics exactly as they were
 - **HD graphics** and **the real Kaos**, if you also have the iPad version of the game (see below)
@@ -119,8 +119,11 @@ A mod can also change how the game works. Put a .NET 3.5 library in `code/<name>
 | `void Level(string scene)` | A scene has been loaded |
 | `void Settings(SettingsPanel panel)` | The settings open. `LocalMusic.Add(panel, name, text, action)` adds a button |
 | `bool Music(AudioManager manager, string name, float volume)` | A music is about to start. Return `true` for silence |
+| `void Draw()` | To draw with Unity's `GUI`, several times per frame |
+| `bool Back()` | The back button. Return `true` if the mod used it |
+| `bool Choose(int setting)` | Free Play, a tap on STAGE (`0`) or MUSIC (`1`). Return `true` if the mod shows the choices itself |
 
-From there, all the classes and objects of the game can be used. Errors are written in the Android log with the word `MODCODE`. A full example is in [`mod-examples/music_button`](mod-examples/music_button), ready to add with [`Music_button.zip`](mod-examples/Music_button.zip).
+From there, all the classes and objects of the game can be used. Errors are written in the Android log with the word `MODCODE`. A full example is in [`mod-examples/music_button`](mod-examples/music_button), ready to add with [`Music_button.zip`](mod-examples/Music_button.zip). [`free_cam`](mod-examples/free_cam) and [`stage_gallery`](mod-examples/stage_gallery) are larger ones.
 
 Code can also add new actions for cards. [`mod-examples/health_swap`](mod-examples/health_swap) adds `SwapHealth` to the list of the game (`Damage`, `Heal`, `DrawCards`...) and a card that uses it. Both are in [`Health_Swap.zip`](mod-examples/Health_Swap.zip). Against a friend, both players need the same mod. For this, compile with the `Assembly-CSharp.dll` of the APK made by the builder.
 
@@ -161,7 +164,7 @@ The game looks in its `mods` folder first (`Android/data/com.activision.skylande
   | `buffs=mycard_trap.json` | Its own lasting effects (traps, damage on a later turn...), written like the buff files of the game. A card starts one with the action `AddBuff` and its `id` |
   | `picture=cynder` | Its own pictures, next to the text file: `cynder.png` (card), `cynder_avatar.png` (battle), `cynder_deck.png` (decks), `cynder_power.png` (ability card) |
 
-Extra stages for Free Play go in `mods/stages/`: one `<file>.txt` (`name=`, `base=` a stage of the game whose lights are kept, `data=` a folder with `stage.bin` and its `.png` pictures). They have their own pages in the STAGE choice. Optional: `<file>.jpg` (its picture there), `music=` and `ambience=` (a file of `mods/music/`, `.ogg` or `.mp3`), and `effects.bin` in the data folder (moving glows, water, fire, sparks...). The formats are described in `game/Stages.cs`, `game/Music.cs` and `game/StageEffects.cs`.
+Extra stages for Free Play go in `mods/stages/`: one `<file>.txt` (`name=`, `base=` a stage of the game whose lights are kept, `data=` a folder with `stage.bin` and its `.png` pictures). They come after those of the game in the STAGE choice. Optional: `<file>.jpg` (its picture there), `music=` and `ambience=` (a file of `mods/music/`, `.ogg` or `.mp3`), and `effects.bin` in the data folder (moving glows, water, fire, sparks...). The formats are described in `game/Stages.cs`, `game/Music.cs` and `game/StageEffects.cs`.
 
 New story realms go in `mods/realms/<name>/`: an island on the map, its missions, enemy decks and texts, written like the game's own files. The format is described in `game/Realms.cs`.
 
@@ -216,7 +219,7 @@ If you use the server on the PC, you can also open the last two in your browser:
 
 With **unlock all**, two more buttons appear in the Settings window during a battle against the computer:
 
-- **FREE CAM**: move the camera freely around the stage
+- **FREE CAM**, with the mod [`Free_cam.zip`](mod-examples/Free_cam.zip): move the camera freely around the stage
 - **DEBUG CHEATS**: the developers' own test commands, a viewer for characters, cards, animations and effects (some of them were never used in the game), infinite turn and invincibility
 
 They never work in a match against another player.
@@ -269,7 +272,7 @@ To fill in missing texts, open `http://localhost:8000/editor` on the PC.
 | `battlecast-definitions.txt` | Identifiers and statistics of cards and characters |
 | `localization.json` | Recovered texts |
 | `images/` | Screenshots of this page |
-| `game/` | Source code (C#) of what is added inside the game: Free Play, free camera, cheats, iPad graphics, extra cards |
+| `game/` | Source code (C#) of what is added inside the game: Free Play, cheats, mods with code, iPad graphics, extra cards |
 
 The server's messages are in French for now.
 
@@ -290,7 +293,7 @@ The server's messages are in French for now.
 
 **Graphismes HD et vrai Kaos (facultatif) :** si tu as aussi ta copie de la version iPad 1.4.3673 (`.ipa`), choisis-la dans la troisième case du builder. Il convertit les décors, les personnages, les cartes et les menus de l'iPad pour Android. L'APK fait alors environ 750 Mo. Testé dans BlueStacks 5, pas encore sur téléphone.
 
-**Free Play** est un combat contre l'ordinateur où tu choisis le décor, la musique, les ennemis et leur niveau. Avec **unlock all** (dans MORE OPTIONS), la fenêtre Settings donne aussi une caméra libre et un menu de triche pendant les combats contre l'ordinateur.
+**Free Play** est un combat contre l'ordinateur où tu choisis le décor, la musique, les ennemis et leur niveau. Avec **unlock all** (dans MORE OPTIONS), la fenêtre Settings donne aussi un menu de triche (et une caméra libre avec le mod `Free_cam.zip`) pendant les combats contre l'ordinateur.
 
 Il existe aussi une version BlueStacks avec le serveur sur le PC : voir plus haut, en anglais.
 

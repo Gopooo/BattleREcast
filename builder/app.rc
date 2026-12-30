@@ -7,8 +7,8 @@ BEGIN
   BLOCK "StringFileInfo" BEGIN BLOCK "040904B0" BEGIN
     VALUE "FileDescription", "Battlecast Builder"
     VALUE "ProductName", "Battlecast Builder"
-    VALUE "FileVersion", "1.16.1.0"
-    VALUE "ProductVersion", "1.16.1.0"
+    VALUE "FileVersion", "1.17.0.0"
+    VALUE "ProductVersion", "1.17.0.0"
     VALUE "OriginalFilename", "BattlecastBuilder.exe"
     VALUE "LegalCopyright", "Unofficial fan project. No game file inside."
   END END

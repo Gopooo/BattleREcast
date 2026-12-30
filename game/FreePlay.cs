@@ -1,5 +1,7 @@
 // Free Play : un mode du jeu d'origine que rien ne lancait plus. Ajoute a Assembly-CSharp.dll par faire_dll.py.
 // Les reglages (stage, musique, ennemis, niveau) et le choix des ennemis sont des ajouts : ils n'existaient pas dans le jeu.
+// STAGE et MUSIC : la moitie droite de leur texte passe au suivant, la moitie gauche au precedent. Le stage choisi se voit a la place de
+// l'image de FREE PLAY. Un mod peut proposer ces choix autrement (LocalCode.Choose, mod-examples/stage_gallery).
 // TEST lance les missions d'essai des developpeurs, restees dans le jeu sans aucun acces. Elles sont jouees telles quelles.
 using System;
 using System.Collections.Generic;
@@ -7,7 +9,7 @@ using BattleMode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-static partial class LocalFreePlay
+public static class LocalFreePlay
 {
     static UIButton panel;                          // copie du panneau VS
     static UILabel title;                           // son texte
@@ -21,11 +23,15 @@ static partial class LocalFreePlay
     static List<CardInformation> enemies, enemyCards;
     static string[] tracks;                         // musiques du joueur
     static Texture2D picture;                       // image du panneau
+    static Rect place;                              // ou est le dessin dans cette image, de 0 a 1 ; vide : pas trouve
+    static UITexture view;                          // le stage choisi, par-dessus ce dessin
+    static int seen;                                // celui qui est montre, 0 : aucun
 
-    const int Stage = 0, Music = 1, Team = 2, Level = 3, Test = 4, Count = 5;
+    public const int Stage = 0, Music = 1;
+    const int Team = 2, Level = 3, Test = 4, Count = 5;
 
     static string Name(int setting) { return "STAGE,MUSIC,ENEMIES,LEVEL,TEST".Split(',')[setting]; }
-    static string[] Choices(int setting)
+    public static string[] Choices(int setting)
     {
         string places = "AIR,EARTH,FIRE,LIFE,MAGIC,TECH,UNDEAD,WATER,KAOS,DOJO";
         string[] mine = setting == Stage ? LocalStages.Names(false) : new string[0];         // stages du joueur, apres ceux du jeu
@@ -40,10 +46,30 @@ static partial class LocalFreePlay
             + "0f5d63b3-624f-4740-8522-6f9d3bc8e20a,41076f5c-121f-45fd-9c5f-9bf37ebdd3b9,5997f82c-5a5a-46c9-be22-bb6f14a33765,"
             + "4da14acb-bbea-44af-b003-b771d376c8b9,8203040a-c88f-41e1-b20f-c9edc5b8cc03").Split(',')[n - 1];
     }
-    static int Get(int setting)
+    public static int Get(int setting)
     {
         int v = PlayerPrefs.GetInt("battlecast_freeplay_" + setting, setting == Level ? 1 : 0);
         return v < 0 || v >= Choices(setting).Length ? 0 : v;
+    }
+
+    // Combien de choix sont ceux du jeu ; ceux du joueur viennent apres.
+    public static int Own(int setting) { return setting == Stage ? 11 : 14; }
+
+    public static void Set(int setting, int value)
+    {
+        PlayerPrefs.SetInt("battlecast_freeplay_" + setting, value);
+        PlayerPrefs.Save();
+        if (row != null) for (int i = 0; i < Count; i++) Write(i);
+        See();
+    }
+
+    // Les reglages sont a l'ecran.
+    public static bool IsOpen() { return open && row != null && row.activeInHierarchy; }
+
+    // L'image d'un choix de STAGE, null si elle n'existe pas. A detruire ensuite.
+    public static Texture2D Picture(int choice)
+    {
+        return choice <= 0 ? null : choice >= Own(Stage) ? LocalStages.Picture(choice - Own(Stage)) : LocalStages.Picture(-1 - Prefab(choice));
     }
 
     static GameInstance Game { get { return Global.GameApplication.FindConsumerGameInstance(true); } }
@@ -116,6 +142,8 @@ static partial class LocalFreePlay
 
         try { Paint(made.GetComponent<UITexture>(), menu.m_storyButton.GetComponent<UITexture>()); }
         catch (Exception e) { Debug.LogException(e); }                  // au pire, l'image reste celle de VS
+        view = null;
+        seen = 0;
         row = null;
         try { if (title != null) Settings(made, c.InverseTransformPoint(a.position).x); }
         catch (Exception e) { Debug.LogException(e); row = null; }      // sans les reglages, le mode marche quand meme
@@ -168,6 +196,8 @@ static partial class LocalFreePlay
         if (wide < w / 2 || high < h / 2 || wide > w * 95 / 100 || high > h * 9 / 10) return null;     // autre dessin que prevu : on garde celle de VS
 
         // Un liseret de l'image d'origine reste au bord, et les coins ronds aussi.
+        float thin = wide * 0.0045f;
+        place = new Rect((x0 + thin) / w, (y0 + thin) / h, (wide - 2f * thin) / w, (high - 2f * thin) / h);
         float inset = wide * 0.0045f, round = wide * 0.0205f;
         int left = (int)(wide * 0.08f), right = (int)(wide * 0.15f), edge = (int)(wide * 0.012f) + 1;
         for (int y = y0; y <= y1; y++)
@@ -212,8 +242,7 @@ static partial class LocalFreePlay
         if (r != null) r.SetAnchor((Transform)null);
     }
 
-    // Les reglages cote a cote, du bord gauche de STORY au bord droit de FREE PLAY. STAGE et MUSIC ouvrent leur page (Gallery.cs),
-    // les autres passent au choix suivant.
+    // Les reglages cote a cote, du bord gauche de STORY au bord droit de FREE PLAY. Un appui passe au choix suivant.
     static void Settings(GameObject made, float left)
     {
         Transform c = made.transform, model = title.transform;
@@ -244,7 +273,7 @@ static partial class LocalFreePlay
             values[i] = l;
             if (scale == 0f)            // la meme taille partout : celle ou le choix le plus long tient dans sa colonne
             {
-                l.text = "MUSIC\nSAME AS STAGE";
+                l.text = LocalCode.Chooses() ? "MUSIC\nSAME AS STAGE" : "MUSIC\n< SAME AS STAGE >";
                 scale = Mathf.Clamp(0.19f * high / Mathf.Max(1f, l.printedSize.y), 0f, 0.92f * column / Mathf.Max(1f, l.printedSize.x));
             }
             float s = scale;
@@ -265,17 +294,27 @@ static partial class LocalFreePlay
     // Une mission d'essai a son stage, sa musique et ses personnages : les autres reglages sont eteints.
     static void Write(int setting)
     {
-        values[setting].text = Name(setting) + "\n" + Choices(setting)[Get(setting)].Replace('_', ' ');
+        string choice = Choices(setting)[Get(setting)].Replace('_', ' ');
+        values[setting].text = Name(setting) + "\n" + (setting <= Music && !LocalCode.Chooses() ? "< " + choice + " >" : choice);
         values[setting].color = setting != Test && Get(Test) > 0 ? new Color(0.45f, 0.45f, 0.45f, 1f) : new Color(1f, 0.86f, 0.25f, 1f);
     }
-    static void Change(int setting)
+    static void Change(int setting) { Step(setting, 1); }
+    static void Step(int setting, int by)
     {
-        PlayerPrefs.SetInt("battlecast_freeplay_" + setting, (Get(setting) + 1) % Choices(setting).Length);
-        PlayerPrefs.Save();
-        for (int i = 0; i < Count; i++) Write(i);
+        int count = Choices(setting).Length;
+        Set(setting, (Get(setting) + by + count) % count);
     }
-    static void NextStage() { OpenGallery(Stage); }
-    static void NextMusic() { OpenGallery(Music); }
+
+    // STAGE et MUSIC : un mod propose le choix, sinon le suivant ou le precedent selon le cote touche.
+    static void Pick(int setting)
+    {
+        if (LocalCode.Choose(setting)) return;
+        Camera eye = NGUITools.FindCameraForLayer(values[setting].gameObject.layer);
+        Step(setting, eye != null && Input.mousePosition.x < eye.WorldToScreenPoint(values[setting].transform.position).x ? -1 : 1);
+    }
+
+    static void NextStage() { Pick(Stage); }
+    static void NextMusic() { Pick(Music); }
     static void NextTeam() { Change(Team); }
     static void NextLevel() { Change(Level); }
     static void NextTest() { Change(Test); }
@@ -285,6 +324,71 @@ static partial class LocalFreePlay
         open = on && row != null;
         if (row != null) row.SetActive(open);
         if (titles != null) for (int i = 0; i < titles.Length; i++) if (titles[i] != null) titles[i].text = open ? "START" : "FREE PLAY";
+        See();
+    }
+
+    // Montre le stage choisi a la place de l'image de FREE PLAY, tant que les reglages sont ouverts. RANDOM, une mission d'essai ou un
+    // stage sans image : celle de FREE PLAY.
+    static void See()
+    {
+        try
+        {
+            int now = open && panel != null && place.width > 0f && Get(Test) == 0 ? Get(Stage) : 0;
+            if (view != null && now == seen) return;
+            seen = now;
+            Texture2D from = now > 0 ? Picture(now) : null;
+            if (view != null)
+            {
+                if (view.mainTexture != null) UnityEngine.Object.Destroy(view.mainTexture);
+                view.mainTexture = null;
+                view.gameObject.SetActive(false);
+            }
+            if (from == null) return;
+            UITexture under = panel.GetComponent<UITexture>();
+            Vector3[] corners = under.localCorners;
+            float wide = (corners[2].x - corners[0].x) * place.width, high = (corners[2].y - corners[0].y) * place.height;
+            Texture2D cut = Cut(from, wide / high);
+            UnityEngine.Object.Destroy(from);
+            if (view == null)
+            {
+                GameObject made = new GameObject("StagePicture");
+                made.layer = panel.gameObject.layer;
+                Transform t = made.transform;
+                t.parent = panel.transform;
+                t.localRotation = Quaternion.identity;
+                t.localScale = new Vector3(1f, 1f, 1f);
+                t.localPosition = new Vector3(corners[0].x + (corners[2].x - corners[0].x) * place.center.x, corners[0].y + (corners[2].y - corners[0].y) * place.center.y, 0f);
+                view = made.AddComponent<UITexture>();
+                view.shader = under.shader;
+                view.depth = under.depth + 1;
+                view.width = Mathf.RoundToInt(wide);
+                view.height = Mathf.RoundToInt(high);
+            }
+            view.mainTexture = cut;
+            view.gameObject.SetActive(true);
+        }
+        catch (Exception e) { Debug.LogException(e); }          // au pire, l'image de FREE PLAY reste
+    }
+
+    // Le milieu d'une image, a la forme du cadre, avec ses coins ronds.
+    static Texture2D Cut(Texture2D from, float shape)
+    {
+        int w = Mathf.Min(from.width, Mathf.RoundToInt(from.height * shape)), h = Mathf.Min(from.height, Mathf.RoundToInt(w / shape));
+        Color[] all = from.GetPixels((from.width - w) / 2, (from.height - h) / 2, w, h);
+        float round = w * 0.0205f;
+        int side = Mathf.CeilToInt(round);
+        for (int y = 0; y < side; y++)
+            for (int x = 0; x < side; x++)
+            {
+                float cx = round - x - 0.5f, cy = round - y - 0.5f, a = Mathf.Clamp01(round - Mathf.Sqrt(cx * cx + cy * cy) + 0.5f);
+                if (cx <= 0f || cy <= 0f) continue;
+                all[y * w + x].a = all[y * w + w - 1 - x].a = all[(h - 1 - y) * w + x].a = all[(h - 1 - y) * w + w - 1 - x].a = a;
+            }
+        Texture2D made = new Texture2D(w, h, TextureFormat.ARGB32, true);
+        made.SetPixels(all);
+        made.Apply();
+        made.wrapMode = TextureWrapMode.Clamp;
+        return made;
     }
 
     // Premier appui : les reglages. Deuxieme appui : le jeu.
@@ -489,8 +593,6 @@ static partial class LocalFreePlay
     // Les boutons NEXT et PREV ont ete retires aussi, et le script attendait la reponse pour toujours. Appele par OnGUI.
     public static void Draw()
     {
-        try { Gallery(); }
-        catch (Exception e) { Debug.LogException(e); broken = true; CloseGallery(); }
         if (test == null || !On || GameStateTracker.Instance.state != GameStateTracker.GameState.BattleMode || Game.ClientLogic == null) return;
         ClientPlaySystem.Manager client = Game.ClientLogic.ClientPlaySystemManager;
         if (client == null) return;

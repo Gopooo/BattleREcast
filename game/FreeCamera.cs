@@ -1,23 +1,15 @@
-// Camera libre en combat. C'est un ajout : le jeu ne l'a jamais proposee. Ajoute a Assembly-CSharp.dll par faire_dll.py.
-// Une camera a part est posee par-dessus celles du jeu, qui continuent de travailler dessous sans etre touchees : l'interface
-// est donc cachee, et tout revient comme avant en sortant.
-// Le bouton est dans la fenetre "LEAVING BATTLE MODE", celle de l'engrenage. La touche C marche aussi. Seulement avec "Unlock all".
+// Ce que partagent le menu de triche (Cheats.cs) et les mods qui prennent la camera en combat (mod-examples/free_cam) : les boutons de
+// la fenetre "LEAVING BATTLE MODE", et l'interface qui ne recoit plus les doigts pendant ce temps.
 using System;
 using BattleMode;
 using UnityEngine;
 
-static partial class LocalCamera
+public static partial class LocalCamera
 {
-    static bool on;
-    static GameObject door;                             // bouton FREE CAM de la fenetre
-    static bool plain;                                  // copie du bouton ratee : bouton simple a la place
-    static Camera eye;
-    static Vector3 pivot, seenPivot, home;              // point regarde : voulu, affiche (avec un peu de douceur), au depart
-    static float yaw, pitch, away, seenYaw, seenPitch, seenAway;
-    static int fingers;                                 // doigts poses a l'image d'avant
-    static Vector2 middle;
-    static float spread, touched, started;
-    static bool ignored;                                // geste commence sur le menu de triche : pas pour la camera
+    static bool on;                                     // la vue est celle d'un mod
+    static Camera eye;                                  // sa camera
+    // La camera d'un mod : la fonction qui l'allume et l'eteint. Le menu de triche a alors son bouton FREE CAM.
+    public static EventDelegate.Callback FreeCam;
     static UICamera[] screens;                          // pour rendre le tactile a l'interface en sortant
     static LayerMask[] masks;
     static GameObject behind;
@@ -48,46 +40,43 @@ static partial class LocalCamera
     // "Unlock all" : le serveur donne tous les personnages, boss compris. L'hologramme de Kaos ne s'obtient pas autrement.
     static bool Unlocked { get { return !CharacterInventoryManager.Instance.IsCharacterLocked("c1421215-4741-47e2-9b0f-ff4aebce6cb8"); } }
 
-    // Appele par OnGUI, plusieurs fois par image ; la camera ne bouge que pendant l'affichage, une fois par image.
+    // La fenetre "LEAVING BATTLE MODE" est ouverte, et ses boutons en plus peuvent s'y montrer.
+    public static bool Asking()
+    {
+        GameObject window = GUIManager.Instance == null ? null : GUIManager.Instance.m_confirmationPanel;
+        return !on && window != null && window.activeInHierarchy && Fighting && Unlocked;
+    }
+
+    // Un mod montre le combat avec sa camera ; null : c'est fini. L'interface et les cartes sont coupees entre les deux.
+    public static void Look(Camera view)
+    {
+        eye = view;
+        on = view != null;
+        Block();
+    }
+
+    // Pour les mods (des methodes : l'outil qui ajoute ce code au jeu ne garde pas les proprietes).
+    public static bool IsLooking() { return on; }
+    public static bool IsFighting() { return Fighting; }
+    public static bool IsOffline() { return Offline; }
+    public static bool IsUnlocked() { return Unlocked; }
+
+    // Le menu de triche est ouvert.
+    public static bool IsMenuOpen() { return open; }
+
+    // Appele par OnGUI, plusieurs fois par image.
     public static void Draw()
     {
         if (Event.current.type == EventType.Repaint) { LocalCode.Frame(); LocalMusic.Tick(); LocalRealms.Tick(); LocalEffects.Tick(on ? eye : null); }
-        if (!Fighting) { if (on) Stop(); Finish(); return; }
+        LocalCode.Draw();
+        if (!Fighting) { if (on) Look(null); Finish(); return; }
         if (Event.current.type == EventType.Layout) LocalStages.Photo();
-        GameObject window = GUIManager.Instance == null ? null : GUIManager.Instance.m_confirmationPanel;
-        bool asking = !on && window != null && window.activeInHierarchy && Unlocked;
-        if (asking && door == null && !plain)
-        {
-            try { door = Door("FREE CAM", !Offline, false, new EventDelegate.Callback(Enter)); }
-            catch (Exception e) { Debug.LogException(e); }
-            plain = door == null;
-        }
-        Cheats(asking);
-        if (on && eye == null) Stop();
-        if (Event.current.type == EventType.Repaint)
-        {
-            if (Input.GetKeyDown(KeyCode.C)) { if (on) Stop(); else if (Unlocked) Start(); }
-            if (on) Move();
-        }
-        if (!on && !(asking && plain)) return;
-        if (on && (open || Time.unscaledTime - touched > 3f)) return;         // image propre pour les captures ; toucher l'ecran le ramene
-        float h = Screen.height, w = Screen.width;
-        GUIStyle button = GUI.skin.GetStyle("button");
-        button.fontSize = (int)(h / 46f);
-        Color before = GUI.color;
-        GUI.color = new Color(1f, 1f, 1f, 0.9f);
-        if (GUI.Button(new Rect(w - h * 0.15f, h * 0.86f, h * 0.14f, h * 0.06f), on ? "EXIT" : "FREE CAM", button)) { if (on) Stop(); else Enter(); }
-        if (on && Time.unscaledTime - started < 6f)
-        {
-            GUIStyle box = GUI.skin.GetStyle("box");
-            box.fontSize = (int)(h / 46f);
-            GUI.Label(new Rect(w * 0.5f - h * 0.55f, h * 0.02f, h * 1.1f, h * 0.045f), "1 finger: turn     2 fingers: move, zoom     Keys: WASD / ZQSD, R, F, wheel", box);
-        }
-        GUI.color = before;
+        if (on && eye == null) Look(null);
+        Cheats(Asking());
     }
 
     // Copie du bouton QUIT, sous la fenetre. Elle en fait partie : elle s'ouvre et se ferme avec elle.
-    static GameObject Door(string text, bool alone, bool second, EventDelegate.Callback action)
+    public static GameObject Door(string text, bool alone, bool second, EventDelegate.Callback action)
     {
         UIButton model = GUIManager.Instance.m_confirmationBtnYes;
         if (model == null) return null;
@@ -130,7 +119,7 @@ static partial class LocalCamera
 
     // Ferme la fenetre comme son bouton CANCEL. Dans cette version, l'engrenage coupe les cartes et c'est CANCEL qui les
     // rallume : les boutons de la scene appellent CardTouchManager.DisableTouches et EnableTouches. Cacher la fenetre ne suffit pas.
-    static void Shut()
+    public static void Shut()
     {
         UIButton cancel = GUIManager.Instance.m_confirmationBtnNo;
         if (cancel != null)
@@ -143,23 +132,16 @@ static partial class LocalCamera
         if (CardTouchManager.Instance != null) CardTouchManager.Instance.m_touchEnabled = true;
     }
 
-    static void Enter()
-    {
-        Shut();
-        if (Fighting && !on) Start();
-    }
-
-    // Touche retour ou Echap : sort de la camera libre, ou ferme le menu, au lieu de proposer de quitter le combat.
+    // Touche retour ou Echap : pour les mods, ou ferme le menu, au lieu de proposer de quitter le combat.
     public static bool Back()
     {
-        if (LocalFreePlay.CloseGallery()) return true;
-        if (on) { Stop(); return true; }
+        if (LocalCode.Back()) return true;
         if (!open) return false;
         Close();
         return true;
     }
 
-    // L'interface et les cartes ne recoivent plus les doigts tant que la camera libre ou le menu de triche est ouvert.
+    // L'interface et les cartes ne recoivent plus les doigts tant qu'un mod tient la camera ou que le menu de triche est ouvert.
     // Le jeu a deja un interrupteur pour les cartes.
     static void Block()
     {
@@ -182,114 +164,5 @@ static partial class LocalCamera
         if (UICamera.fallThrough == null && behind != null) UICamera.fallThrough = behind;
         behind = null;
         if (hand != null && cards) hand.m_touchEnabled = true;
-    }
-
-    static void Start()
-    {
-        Camera main = Camera.main, from = main;
-        if (main == null) return;
-        int mask = main.cullingMask;
-        PanningCamera pan = PanningCamera.Instance;                 // celle des attaques speciales, qui remplace la principale
-        if (pan != null && pan._camRef != null)
-        {
-            mask |= pan._camRef.cullingMask;
-            if (pan._camRef.enabled) from = pan._camRef;
-        }
-        GameObject made = new GameObject("LocalCamera");
-        eye = made.AddComponent<Camera>();
-        eye.CopyFrom(from);
-        eye.targetTexture = null;
-        eye.rect = new Rect(0f, 0f, 1f, 1f);
-        eye.cullingMask = mask;
-        eye.depth = 90f;                                            // au-dessus de toutes les autres
-        eye.nearClipPlane = 0.1f;
-        eye.farClipPlane = Mathf.Max(from.farClipPlane, 500f);
-        if (from.clearFlags != CameraClearFlags.Skybox)
-        {
-            eye.clearFlags = CameraClearFlags.SolidColor;
-            eye.backgroundColor = new Color(0f, 0f, 0f, 1f);
-        }
-
-        // Meme vue qu'avant, en tournant autour du milieu des deux equipes.
-        Transform t = from.transform;
-        Vector3 angles = t.eulerAngles, place = t.position, ahead = t.forward, center = new Vector3(0f, 1.5f, 0f);
-        ClientLogicUIHooks hooks = Logic.GetClientLogicUIHooksOrNull();
-        if (hooks != null && hooks.CharacterBasePlayerACharacter1 != null && hooks.CharacterBasePlayerBCharacter1 != null)
-            center = (hooks.CharacterBasePlayerACharacter1.transform.position + hooks.CharacterBasePlayerBCharacter1.transform.position) * 0.5f + new Vector3(0f, 1.5f, 0f);
-        yaw = seenYaw = angles.y;
-        pitch = seenPitch = angles.x > 180f ? angles.x - 360f : angles.x;
-        away = seenAway = Mathf.Clamp(Vector3.Dot(center - place, ahead), 3f, 30f);
-        pivot = seenPivot = home = place + ahead * away;
-        made.transform.position = place;
-        made.transform.rotation = t.rotation;
-
-        fingers = 0;
-        started = touched = Time.unscaledTime;
-        on = true;
-        Block();
-    }
-
-    static void Stop()
-    {
-        on = false;
-        Block();
-        if (eye != null) UnityEngine.Object.Destroy(eye.gameObject);
-        eye = null;
-    }
-
-    static float Key(KeyCode a, KeyCode b, KeyCode c) { return Input.GetKey(a) || Input.GetKey(b) || Input.GetKey(c) ? 1f : 0f; }
-
-    static void Move()
-    {
-        float h = Screen.height, time = Mathf.Min(Time.deltaTime, 0.1f);
-        Quaternion turn = Quaternion.Euler(pitch, yaw, 0f);
-        Vector3 right = turn * Vector3.right, up = turn * Vector3.up, ahead = turn * Vector3.forward;
-
-        // Doigts, ou souris.
-        int count = Input.touchCount;
-        Vector2 now = Vector2.zero;
-        float gap = 0f;
-        if (count >= 2)
-        {
-            Vector2 a = Input.GetTouch(0).position, b = Input.GetTouch(1).position;
-            now = (a + b) * 0.5f;
-            gap = Vector2.Distance(a, b);
-            count = 2;
-        }
-        else if (count == 1) now = Input.GetTouch(0).position;
-        else if (Input.GetMouseButton(0)) { now = Input.mousePosition; count = 1; }
-        if (count > 0 && fingers == 0) ignored = open && Covers(now);
-        if (count > 0 && count == fingers && !ignored)
-        {
-            float x = (now.x - middle.x) / h, y = (now.y - middle.y) / h;
-            if (count == 1) { yaw += x * 180f; pitch = Mathf.Clamp(pitch - y * 180f, -85f, 85f); }
-            else
-            {
-                pivot = pivot - (right * x + up * y) * (away * 1.15f);
-                if (gap > 1f && spread > 1f) away = away * spread / gap;
-            }
-        }
-        fingers = count; middle = now; spread = gap;
-
-        // Clavier (AZERTY et QWERTY) et molette.
-        float forward = Key(KeyCode.W, KeyCode.Z, KeyCode.UpArrow) - Key(KeyCode.S, KeyCode.S, KeyCode.DownArrow);
-        float side = Key(KeyCode.D, KeyCode.D, KeyCode.RightArrow) - Key(KeyCode.A, KeyCode.Q, KeyCode.LeftArrow);
-        float rise = Key(KeyCode.R, KeyCode.R, KeyCode.PageUp) - Key(KeyCode.F, KeyCode.F, KeyCode.PageDown);
-        float speed = (4f + away * 0.4f) * (Input.GetKey(KeyCode.LeftShift) ? 3f : 1f) * time;
-        pivot = pivot + (ahead * forward + right * side + new Vector3(0f, rise, 0f)) * speed;
-        float wheel = Input.GetAxis("Mouse ScrollWheel");
-        away = Mathf.Clamp(away * Mathf.Clamp(1f - wheel, 0.5f, 1.5f), 0.5f, 80f);
-        pivot = new Vector3(Mathf.Clamp(pivot.x, home.x - 80f, home.x + 80f), Mathf.Clamp(pivot.y, home.y - 30f, home.y + 60f), Mathf.Clamp(pivot.z, home.z - 80f, home.z + 80f));
-        if (count > 0 || forward != 0f || side != 0f || rise != 0f || wheel != 0f) touched = Time.unscaledTime;
-
-        float soft = Mathf.Clamp01(time * 14f);
-        seenYaw += (yaw - seenYaw) * soft;
-        seenPitch += (pitch - seenPitch) * soft;
-        seenAway += (away - seenAway) * soft;
-        seenPivot = Vector3.Lerp(seenPivot, pivot, soft);
-        turn = Quaternion.Euler(seenPitch, seenYaw, 0f);
-        Transform t = eye.transform;
-        t.rotation = turn;
-        t.position = seenPivot - turn * Vector3.forward * seenAway;
     }
 }

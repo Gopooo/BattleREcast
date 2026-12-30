@@ -58,12 +58,16 @@ public static class LocalStages
     public static Texture2D Picture(int which)
     {
         string f = which >= 0 ? Path.ChangeExtension(files[which], ".jpg") : Path.Combine(Folder, "game_" + (-1 - which) + ".png");
+        if (which < 0 && File.Exists(Large(f))) f = Large(f);
         if (!File.Exists(f)) return null;
         Texture2D t = new Texture2D(2, 2, TextureFormat.RGB24, false);
         if (!t.LoadImage(File.ReadAllBytes(f))) { UnityEngine.Object.Destroy(t); return null; }
         t.wrapMode = TextureWrapMode.Clamp;
         return t;
     }
+
+    // Les photos des versions d'avant etaient deux fois plus petites.
+    static string Large(string f) { return f.Replace("game_", "game_hd_"); }
 
     // Les stages du jeu n'ont pas d'image : une photo est prise la premiere fois qu'on y joue, une seconde apres le debut du combat.
     public static void Photo()
@@ -75,14 +79,14 @@ public static class LocalStages
         photo = null;
         Camera eye = Camera.main;
         if (eye == null) return;
-        RenderTexture before = RenderTexture.active, old = eye.targetTexture, room = RenderTexture.GetTemporary(480, 270, 24);
+        RenderTexture before = RenderTexture.active, old = eye.targetTexture, room = RenderTexture.GetTemporary(960, 540, 24);
         try
         {
             eye.targetTexture = room;
             eye.Render();
             RenderTexture.active = room;
-            Texture2D t = new Texture2D(480, 270, TextureFormat.RGB24, false);
-            t.ReadPixels(new Rect(0f, 0f, 480f, 270f), 0, 0);
+            Texture2D t = new Texture2D(960, 540, TextureFormat.RGB24, false);
+            t.ReadPixels(new Rect(0f, 0f, 960f, 540f), 0, 0);
             Directory.CreateDirectory(Folder);
             File.WriteAllBytes(to, t.EncodeToPNG());
             UnityEngine.Object.Destroy(t);
@@ -131,6 +135,7 @@ public static class LocalStages
         if (!mine)
         {
             if (loader.m_missionDefinition != null) photo = Path.Combine(Folder, "game_" + (int)loader.m_missionDefinition.stagePrefab + ".png");
+            if (photo != null) photo = Large(photo);
             if (photo != null && File.Exists(photo)) photo = null;
             return;
         }

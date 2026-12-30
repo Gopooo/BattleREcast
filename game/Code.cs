@@ -5,8 +5,11 @@
 //   void Level(string scene)                          une scene vient d'etre chargee
 //   void Settings(SettingsPanel panel)                les reglages s'ouvrent ; LocalMusic.Add(...) y met un bouton
 //   bool Music(AudioManager m, string name, float v)  une musique va commencer ; true : silence
+//   void Draw()                                       pour dessiner avec les outils simples d'Unity (OnGUI), plusieurs fois par image
+//   bool Back()                                       touche retour ; true : le mod s'en est servi, le jeu ne fait rien
+//   bool Choose(int setting)                          Free Play, appui sur STAGE (0) ou MUSIC (1) ; true : le mod propose lui-meme le choix
 // Le reste du jeu est a portee de main : ses classes, ses objets, et la reflexion pour ce qui est prive.
-// Une methode qui echoue est ecrite dans le journal (MODCODE) ; Frame n'est plus appelee apres 20 echecs.
+// Une methode qui echoue est ecrite dans le journal (MODCODE) ; Frame et Draw ne sont plus appelees apres 20 echecs.
 using System;
 using System.IO;
 using System.Reflection;
@@ -17,7 +20,7 @@ public static class LocalCode
     static bool loaded;
     static int count;
     static string[] file;
-    static MethodInfo[] frame, level, settings, music;
+    static MethodInfo[] frame, level, settings, music, draw, back, choose;
     static int[] failed;
     static string scene;
 
@@ -31,6 +34,9 @@ public static class LocalCode
         level = new MethodInfo[64];
         settings = new MethodInfo[64];
         music = new MethodInfo[64];
+        draw = new MethodInfo[64];
+        back = new MethodInfo[64];
+        choose = new MethodInfo[64];
         failed = new int[64];
         try
         {
@@ -60,6 +66,9 @@ public static class LocalCode
                 level[n] = Method(types[i], "Level", 1);
                 settings[n] = Method(types[i], "Settings", 1);
                 music[n] = Method(types[i], "Music", 3);
+                draw[n] = Method(types[i], "Draw", 0);
+                back[n] = Method(types[i], "Back", 0);
+                choose[n] = Method(types[i], "Choose", 1);
                 count = n + 1;
                 Debug.Log("MODCODE: " + name + " loaded");
                 Call(n, Method(types[i], "Start", 0), null);
@@ -119,5 +128,35 @@ public static class LocalCode
             if (answer is bool && (bool)answer) silent = true;
         }
         return silent;
+    }
+
+    public static void Draw()
+    {
+        for (int i = 0; i < count; i++) if (draw[i] != null && failed[i] < 20) Call(i, draw[i], null);
+    }
+
+    static bool Yes(int n, MethodInfo method, object[] with)
+    {
+        object answer = Call(n, method, with);
+        return answer is bool && (bool)answer;
+    }
+
+    public static bool Back()
+    {
+        for (int i = 0; i < count; i++) if (back[i] != null && Yes(i, back[i], null)) return true;
+        return false;
+    }
+
+    // Un mod propose lui-meme les choix de Free Play ?
+    public static bool Chooses()
+    {
+        for (int i = 0; i < count; i++) if (choose[i] != null) return true;
+        return false;
+    }
+
+    public static bool Choose(int setting)
+    {
+        for (int i = 0; i < count; i++) if (choose[i] != null && Yes(i, choose[i], new object[] { setting })) return true;
+        return false;
     }
 }
