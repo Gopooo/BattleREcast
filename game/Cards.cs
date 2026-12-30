@@ -39,6 +39,7 @@ public static class LocalCards
         pictures = new Dictionary<string, Texture2D>();
         materials = new Dictionary<string, Material>();
         singles = new List<string>();
+        LocalMods.Cards = new List<string>();
         LocalLooks.Clear();
         LocalCode.Load();
         try
@@ -133,6 +134,7 @@ public static class LocalCards
         card.CardDescription = key + "_plus_text";
         if (card.PortraitMaterialOrTexturePaths != null) singles.AddRange(card.PortraitMaterialOrTexturePaths);
         all.Add(card.Id, card);
+        LocalMods.Cards.Add(card.Id);
     }
 
     // Effet qui dure (piege, bonus, degats plus tard) : fiche ecrite comme celles du jeu, posee par l'action AddBuff avec son "id".

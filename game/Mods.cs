@@ -11,6 +11,8 @@ using UnityEngine;
 
 public static class LocalMods
 {
+    public static List<string> Cards;                                  // cartes seules ajoutees : leurs numeros, pour les triches
+
     static Dictionary<string, AudioClip> clips;
     static List<string> voices;                                         // dossiers des voix ; numero de la premiere : 10000
     static List<float> lenders;                                         // numero du personnage qui prete ses bruits

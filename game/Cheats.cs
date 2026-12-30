@@ -307,10 +307,10 @@ public static partial class LocalCamera
         if (deck == null)
         {
             deck = new List<string>();
-            List<string> ids = group == 2 ? new List<string>(Unused().Split(',')) : DefinitionManager.Instance.GetDefinitionIDList<CardDefinition>(true);
+            List<string> ids = group == 2 ? new List<string>(Unused().Split(',')) : group == 4 ? (LocalMods.Cards ?? new List<string>()) : DefinitionManager.Instance.GetDefinitionIDList<CardDefinition>(true);
             for (int i = 0; i < ids.Count; i++)
             {
-                if (group == 2 && !DefinitionManager.Instance.HasDefinition<CardDefinition>(ids[i])) continue;
+                if ((group == 2 || group == 4) && !DefinitionManager.Instance.HasDefinition<CardDefinition>(ids[i])) continue;
                 CardDefinition d = DefinitionManager.Instance.GetDefinition<CardDefinition>(ids[i]);
                 if (d == null || string.IsNullOrEmpty(d.CardName)) continue;
                 if (group == 3 && (d.LimitedToCharacter == null || !d.LimitedToCharacter.Contains(owner))) continue;
@@ -326,12 +326,13 @@ public static partial class LocalCamera
         }
         if (Hit(0.02f, 0.08f, 0.3f, 0.055f, "GIVE TO ME", !foe)) foe = false;
         if (Hit(0.33f, 0.08f, 0.3f, 0.055f, "GIVE TO THE ENEMY", foe)) foe = true;
-        string[] groups = "THIS CHARACTER,ALL THE CARDS,ATTACKS,UNUSED".Split(',');
-        for (int k = 0; k < 4; k++)
+        string[] groups = "THIS CHARACTER,ALL THE CARDS,ATTACKS,UNUSED,MY MODS".Split(',');
+        for (int k = 0; k < 5; k++)
         {
-            int i = k == 0 ? 3 : k - 1;
-            if (Hit(0.02f + k * 0.235f, 0.14f, 0.23f, 0.055f, groups[k], group == i)) { if (group != i) { group = i; deck = null; first = 0; } return; }
+            int i = k == 0 ? 3 : k == 4 ? 4 : k - 1;
+            if (Hit(0.02f + k * 0.19f, 0.14f, 0.185f, 0.055f, groups[k], group == i)) { if (group != i) { group = i; deck = null; first = 0; } return; }
         }
+        if (group == 4 && deck.Count == 0) { Say(0.02f, 0.23f, 0.95f, 0.05f, "No card here. Add the .zip of a card in MODS, and turn it on."); return; }
         string pick = Choose(deck, 2, 10, 0.21f, group < 2);
         if (pick != null) Send((foe ? "givethem " : "gimme ") + pick, -1);
     }
