@@ -85,8 +85,8 @@ This only works with the .exe, for the version with the server inside the game. 
 
 The game and the mods are separate: a new mod never needs a new APK, and without mods the game is the original one.
 
-1. Copy the mod's `.zip` to the device, for example in Downloads
-2. Open the mods screen: **MODS** in the game's settings, or **Mods** while the game starts. Tap **Add a mod (.zip)**
+1. Open the mods screen: **MODS** in the game's settings, or **Mods** while the game starts
+2. Tap **Add a mod**. The mods already on the device, for example in Downloads, are listed there: tap **Add** next to one. **Browse files** and **Another app** look elsewhere. On BlueStacks, **Import from Windows** opens its Media Manager to take a `.zip` from the PC
 3. Tap **Play**
 
 Each mod can be turned off or deleted there. **Use mods** turns them all off at once. When two mods hold the same file, the last one turned on is used, and the other one comes back when it is turned off.

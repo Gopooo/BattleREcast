@@ -550,6 +550,66 @@ final class ModStore {
         }
     }
 
+    /** Vrai si ce .zip ressemble à un mod : seule la table des matières est lue. */
+    static boolean isMod(File file) {
+        try {
+            ZipFile zip = new ZipFile(file);
+            try {
+                for (Enumeration<? extends ZipEntry> e = zip.entries(); e.hasMoreElements(); ) {
+                    String name = e.nextElement().getName().replace('\\', '/'), before = before(name);
+                    if (before != null && allowed(name.substring(before.length()))) return true;
+                }
+            } finally {
+                zip.close();
+            }
+        } catch (IOException e) {
+            // illisible ou pas fini de télécharger
+        } catch (IllegalArgumentException e) {
+            // noms illisibles
+        }
+        return false;
+    }
+
+    /** Les mods en .zip de ces dossiers, les plus récents d'abord. Ne descend pas trop loin, ni trop longtemps. */
+    static List<File> find(List<File> roots) {
+        List<File> found = new ArrayList<File>();
+        Set<String> seen = new java.util.HashSet<String>();
+        long end = System.currentTimeMillis() + 20000;
+        for (File root : roots) find(root, 0, seen, found, end);
+        final Map<File, Long> dates = new HashMap<File, Long>();
+        for (File file : found) dates.put(file, file.lastModified());
+        Collections.sort(found, new Comparator<File>() {
+            @Override public int compare(File a, File b) { return dates.get(b).compareTo(dates.get(a)); }
+        });
+        return found;
+    }
+
+    private static void find(File folder, int depth, Set<String> seen, List<File> found, long end) {
+        if (depth > 6 || found.size() >= 300 || System.currentTimeMillis() > end) return;
+        File[] all;
+        try {
+            if (!seen.add(folder.getCanonicalPath())) return;       // le même stockage a souvent plusieurs noms
+            all = folder.listFiles();
+        } catch (IOException e) {
+            return;
+        }
+        if (all == null) return;
+        for (File one : all) {
+            String name = one.getName();
+            if (System.currentTimeMillis() > end) return;
+            if (name.startsWith(".")) continue;
+            if (one.isDirectory()) {
+                if (!name.equals("Android")) find(one, depth + 1, seen, found, end);
+            } else if (name.toLowerCase(Locale.ROOT).endsWith(".zip")) {
+                try {
+                    if (seen.add(one.getCanonicalPath()) && isMod(one)) found.add(one);
+                } catch (IOException e) {
+                    // au suivant
+                }
+            }
+        }
+    }
+
     /** Ce qui précède cards/, sounds/... dans un chemin, ou null. */
     private static String before(String name) {
         String[] part = name.split("/");

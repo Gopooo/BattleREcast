@@ -1,18 +1,24 @@
 package local.battlecast;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.OpenableColumns;
+import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -28,11 +34,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /** Écran "Battlecast Mods" (bouton MODS du jeu, et bouton Mods au démarrage) : ajouter un mod en .zip, l'activer, le couper, le supprimer. */
 public class ModsActivity extends Activity {
-    private static final int CHOOSE = 2;
+    private static final int CHOOSE = 2, ALLOW = 3;
+    private static final String[] ELEMENTS = {"FIRE", "WATER", "EARTH", "AIR", "LIFE", "UNDEAD", "TECH", "MAGIC", "LIGHT", "DARK"};
     /** Le jeu ou son serveur ont déjà lu les mods dans ce programme : il faudra repartir de zéro. */
     static boolean gameStarted;
 
@@ -43,6 +54,8 @@ public class ModsActivity extends Activity {
     private List<ModStore.Mod> mods = new ArrayList<ModStore.Mod>();
     private final List<ModCard> cards = new ArrayList<ModCard>();
     private TextView count;
+    private boolean adding, asked;
+    private volatile int searching;
     private volatile int loading;           // une nouvelle liste arrête le chargement de l'ancienne
 
     private interface Work {
@@ -120,6 +133,8 @@ public class ModsActivity extends Activity {
     }
 
     private void fill() {
+        adding = false;
+        searching++;
         mods = store.list();
         cards.clear();
         int byHand = store.byHand(), grey = Color.rgb(188, 196, 224);
@@ -131,8 +146,8 @@ public class ModsActivity extends Activity {
         title.setTypeface(ModCard.BOLD);
         title.setShadowLayer(3 * dp, 0, 2 * dp, Color.BLACK);
         top.addView(title, wide());
-        top.addView(blue("ADD A MOD (.ZIP)", new View.OnClickListener() {
-            @Override public void onClick(View view) { choose(); }
+        top.addView(blue("ADD A MOD", new View.OnClickListener() {
+            @Override public void onClick(View view) { add(true); }
         }));
         top.addView(button("PLAY", Color.rgb(255, 170, 50), Color.rgb(196, 84, 12), new View.OnClickListener() {
             @Override public void onClick(View view) { play(); }
@@ -186,7 +201,15 @@ public class ModsActivity extends Activity {
             each.addView(blue("TURN ALL OFF", every(false)));
             page.addView(each);
         }
-        section("CHARACTERS", people, all);
+        Map<String, List<ModStore.Mod>> groups = new LinkedHashMap<String, List<ModStore.Mod>>();
+        for (String element : ELEMENTS) groups.put(element, new ArrayList<ModStore.Mod>());
+        groups.put("OTHER CHARACTERS", new ArrayList<ModStore.Mod>());
+        groups.put("SEVERAL CHARACTERS", new ArrayList<ModStore.Mod>());
+        for (ModStore.Mod mod : people) {
+            String element = ModStore.contents(mod).contains("characters") ? "SEVERAL CHARACTERS" : store.look(mod).element;
+            groups.get(groups.containsKey(element) ? element : "OTHER CHARACTERS").add(mod);
+        }
+        for (Map.Entry<String, List<ModStore.Mod>> group : groups.entrySet()) section(group.getKey(), group.getValue(), all);
         section(people.isEmpty() ? "" : "STAGES, REALMS AND MORE", others, all);
         if (mods.isEmpty() && byHand == 0) page.addView(padded(text("No mod yet. Copy a .zip to this device, for example in Downloads, then tap \"ADD A MOD\".", 16, grey)));
         page.addView(padded(text("Only add mods from people you trust. A deck that uses the cards of a mod loses them while the mod is off.", 13, grey)));
@@ -210,7 +233,8 @@ public class ModsActivity extends Activity {
     private void section(String name, List<ModStore.Mod> some, boolean enabled) {
         if (some.isEmpty()) return;
         if (name.length() > 0) {
-            TextView title = text(name, 17, ModCard.GOLD);
+            boolean element = java.util.Arrays.asList(ELEMENTS).contains(name);
+            TextView title = text(name + "  (" + some.size() + ")", 19, element ? ModCard.colours(name)[0] : ModCard.GOLD);
             title.setTypeface(ModCard.BOLD);
             page.addView(padded(title));
         }
@@ -370,16 +394,160 @@ public class ModsActivity extends Activity {
         };
     }
 
-    private void choose() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("*/*");
-        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        try {
-            startActivityForResult(intent, CHOOSE);
-        } catch (ActivityNotFoundException e) {
-            new AlertDialog.Builder(this).setMessage("This device has no file picker. Unzip the mod into\n" + new File(getExternalFilesDir(null), "mods")).setPositiveButton("OK", null).show();
+    // --- Page "Add a mod" -----------------------------------------------------------------
+
+    /** Les mods déjà sur l'appareil, et les autres façons d'en prendre un. */
+    private void add(boolean ask) {
+        if (working) return;
+        adding = true;
+        loading++;
+        final int mine = ++searching;
+        int grey = Color.rgb(188, 196, 224);
+        page.removeAllViews();
+        LinearLayout top = row(0);
+        TextView title = text("ADD A MOD", 26, ModCard.GOLD);
+        title.setTypeface(ModCard.BOLD);
+        top.addView(title, wide());
+        top.addView(blue("BACK", new View.OnClickListener() {
+            @Override public void onClick(View view) { fill(); }
+        }));
+        page.addView(top);
+
+        final Intent windows = windows();
+        if (windows != null) source("IMPORT FROM WINDOWS", "Opens the Media Manager of BlueStacks: choose \"Import From Windows\", pick the .zip, then come back here. It will be in the list below.", new View.OnClickListener() {
+            @Override public void onClick(View view) { open(windows, 0); }
+        });
+        source("BROWSE FILES", "The file picker of Android: Downloads, storage, SD card, Drive...", new View.OnClickListener() {
+            @Override public void onClick(View view) {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                intent.putExtra("android.content.extra.SHOW_ADVANCED", true);       // montre aussi le stockage interne
+                intent.putExtra("android.provider.extra.SHOW_ADVANCED", true);
+                open(intent, CHOOSE);
+            }
+        });
+        source("ANOTHER APP", "Choose the app you want to open the .zip with, such as your own file manager.", new View.OnClickListener() {
+            @Override public void onClick(View view) {
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                open(Intent.createChooser(intent, "Open the .zip with"), CHOOSE);
+            }
+        });
+
+        TextView found = text("FOUND ON THIS DEVICE", 19, ModCard.GOLD);
+        found.setTypeface(ModCard.BOLD);
+        page.addView(padded(found));
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        page.addView(list);
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            list.addView(padded(text("Allow the game to read files, and the mods on this device will be listed here.", 15, grey)));
+            LinearLayout allow = row(8);
+            allow.addView(blue("ALLOW", new View.OnClickListener() {
+                @Override public void onClick(View view) { allow(); }
+            }));
+            list.addView(allow);
+            if (ask && !asked) allow();
+            return;
         }
+        final TextView wait = text("Searching...", 15, grey);
+        list.addView(padded(wait));
+        new Thread("battlecast-search") {
+            @Override public void run() {
+                List<File> roots = new ArrayList<File>();
+                roots.add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS));
+                roots.add(new File("/mnt/windows"));                // dossier partagé de BlueStacks
+                roots.add(Environment.getExternalStorageDirectory());
+                File[] cards = new File("/storage").listFiles();
+                if (cards != null) for (File card : cards) if (!card.getName().equals("self") && !card.getName().equals("emulated")) roots.add(card);
+                final List<File> zips = ModStore.find(roots);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (mine != searching || isFinishing()) return;
+                        list.removeAllViews();
+                        if (zips.isEmpty()) list.addView(padded(text("No mod (.zip) found yet.", 15, Color.rgb(188, 196, 224))));
+                        for (File zip : zips) list.addView(zip(zip));
+                    }
+                });
+            }
+        }.start();
+    }
+
+    private void source(String name, String about, View.OnClickListener action) {
+        LinearLayout row = row(12);
+        Button button = blue(name, action);
+        button.setMinWidth(px(210));
+        ((LinearLayout.LayoutParams) button.getLayoutParams()).leftMargin = 0;
+        row.addView(button);
+        TextView words = text(about, 14, Color.rgb(188, 196, 224));
+        words.setPadding(px(14), 0, 0, 0);
+        row.addView(words, wide());
+        page.addView(row);
+    }
+
+    private View zip(final File file) {
+        LinearLayout row = row(0);
+        row.setBackgroundDrawable(plate(Color.rgb(46, 50, 98), Color.rgb(30, 32, 68), 7 * dp, Color.rgb(92, 98, 160)));
+        row.setPadding(px(14), px(8), px(10), px(8));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(text(file.getName(), 17, Color.WHITE));
+        String folder = file.getParent(), storage = Environment.getExternalStorageDirectory().getPath();
+        if (folder.startsWith(storage)) folder = folder.length() > storage.length() + 1 ? folder.substring(storage.length() + 1) : "Storage";
+        long kb = Math.max(1, file.length() / 1024);
+        words.addView(text(folder + "  -  " + (kb < 1024 ? kb + " KB" : kb / 1024 + " MB") + "  -  " + DateFormat.getDateFormat(this).format(new Date(file.lastModified())), 13, Color.rgb(188, 196, 224)));
+        row.addView(words, wide());
+        row.addView(button("ADD", Color.rgb(74, 214, 104), Color.rgb(24, 128, 48), new View.OnClickListener() {
+            @Override public void onClick(View view) {
+                work("Adding the mod...", new Work() {
+                    @Override public String run() throws IOException {
+                        return "\"" + store.install(file, file.getName(), progress()).name + "\" is added and on.";
+                    }
+                });
+            }
+        }));
+        LinearLayout.LayoutParams room = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        room.topMargin = px(7);
+        row.setLayoutParams(room);
+        return row;
+    }
+
+    private void open(Intent intent, int request) {
+        try {
+            if (request == 0) startActivity(intent);
+            else startActivityForResult(intent, request);
+        } catch (ActivityNotFoundException e) {
+            say("No app on this device can do that. Copy the .zip to Downloads: it will be in the list.");
+        } catch (SecurityException e) {
+            say("This app cannot be opened from here. Open it from the home screen, then come back.");
+        }
+    }
+
+    /** Le gestionnaire de médias de BlueStacks, qui prend des fichiers dans Windows ; null ailleurs. */
+    private Intent windows() {
+        PackageManager manager = getPackageManager();
+        for (ResolveInfo app : manager.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+            String program = app.activityInfo.packageName.toLowerCase(Locale.ROOT), label = String.valueOf(app.loadLabel(manager)).toLowerCase(Locale.ROOT);
+            boolean named = label.equals("media manager") || label.equals("gestionnaire de m\u00e9dias") || label.equals("gestionnaire de medias");
+            boolean theirs = (program.contains("bluestacks") || program.contains("uncube")) && (program.contains("filemanager") || program.contains("media") || label.contains("media") || label.contains("m\u00e9dia"));
+            if (named || theirs) return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(app.activityInfo.packageName, app.activityInfo.name);
+        }
+        return null;
+    }
+
+    private void allow() {
+        asked = true;
+        if (Build.VERSION.SDK_INT >= 23) requestPermissions(new String[] {Manifest.permission.READ_EXTERNAL_STORAGE}, ALLOW);
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        if (request == ALLOW && adding) add(false);
+    }
+
+    /** Retour du gestionnaire de médias : la liste a peut-être changé. */
+    @Override protected void onRestart() {
+        super.onRestart();
+        if (adding && !working) add(false);
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
@@ -445,7 +613,9 @@ public class ModsActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (!working) super.onBackPressed();
+        if (working) return;
+        if (adding) fill();
+        else super.onBackPressed();
     }
 
     /** Le jeu lit les mods une seule fois, en démarrant. */
