@@ -22,8 +22,11 @@ import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ListPopupWindow;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -55,6 +58,8 @@ public class ModsActivity extends Activity {
     private final List<ModCard> cards = new ArrayList<ModCard>();
     private TextView count;
     private boolean adding, asked;
+    private int kind;                       // ModStore.KINDS
+    private final List<ModStore.Mod> shown = new ArrayList<ModStore.Mod>();
     private volatile int searching;
     private volatile int loading;           // une nouvelle liste arrête le chargement de l'ancienne
 
@@ -75,7 +80,13 @@ public class ModsActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.addView(page);
         setContentView(scroll);
-        fill();
+        if (!store.toSplit()) fill();
+        else work("Sorting...", new Work() {            // rangé en un bloc par une version d'avant
+            @Override public String run() throws IOException {
+                store.splitAll();
+                return null;
+            }
+        });
     }
 
     private int px(int size) { return (int) (size * dp); }
@@ -191,38 +202,83 @@ public class ModsActivity extends Activity {
             page.addView(loose);
         }
 
-        List<ModStore.Mod> people = new ArrayList<ModStore.Mod>(), others = new ArrayList<ModStore.Mod>();
-        for (ModStore.Mod mod : mods) (ModStore.contents(mod).contains("character") ? people : others).add(mod);
+        final int[] counts = new int[ModStore.KINDS.length];
+        for (ModStore.Mod mod : mods) counts[ModStore.kind(mod)]++;
+        if (counts[kind] == 0) for (int i = counts.length - 1; i >= 0; i--) if (counts[i] > 0) kind = i;
+        shown.clear();
+        for (ModStore.Mod mod : mods) if (ModStore.kind(mod) == kind) shown.add(mod);
         if (!mods.isEmpty()) {
             LinearLayout each = row(12);
-            count = text("", 16, Color.WHITE);
+            final Button menu = button(ModStore.KINDS[kind] + "  (" + counts[kind] + ")   \u25BC", Color.rgb(110, 74, 190), Color.rgb(56, 30, 116), null);
+            menu.setTextSize(18);
+            menu.setMinWidth(px(230));
+            ((LinearLayout.LayoutParams) menu.getLayoutParams()).leftMargin = 0;
+            menu.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View view) { menu(menu, counts); }
+            });
+            each.addView(menu);
+            count = text("", 15, Color.WHITE);
+            count.setPadding(px(14), 0, 0, 0);
             each.addView(count, wide());
             each.addView(blue("TURN ALL ON", every(true)));
             each.addView(blue("TURN ALL OFF", every(false)));
             page.addView(each);
         }
-        Map<String, List<ModStore.Mod>> groups = new LinkedHashMap<String, List<ModStore.Mod>>();
-        for (String element : ELEMENTS) groups.put(element, new ArrayList<ModStore.Mod>());
-        groups.put("OTHER CHARACTERS", new ArrayList<ModStore.Mod>());
-        groups.put("SEVERAL CHARACTERS", new ArrayList<ModStore.Mod>());
-        for (ModStore.Mod mod : people) {
-            String element = ModStore.contents(mod).contains("characters") ? "SEVERAL CHARACTERS" : store.look(mod).element;
-            groups.get(groups.containsKey(element) ? element : "OTHER CHARACTERS").add(mod);
+        if (kind > 1) section("", shown, all);
+        else {
+            Map<String, List<ModStore.Mod>> groups = new LinkedHashMap<String, List<ModStore.Mod>>();
+            for (String element : ELEMENTS) groups.put(element, new ArrayList<ModStore.Mod>());
+            groups.put("OTHER", new ArrayList<ModStore.Mod>());
+            for (ModStore.Mod mod : shown) {
+                String element = store.look(mod).element;
+                groups.get(groups.containsKey(element) ? element : "OTHER").add(mod);
+            }
+            for (Map.Entry<String, List<ModStore.Mod>> group : groups.entrySet()) section(group.getKey(), group.getValue(), all);
         }
-        for (Map.Entry<String, List<ModStore.Mod>> group : groups.entrySet()) section(group.getKey(), group.getValue(), all);
-        section(people.isEmpty() ? "" : "STAGES, REALMS AND MORE", others, all);
         if (mods.isEmpty() && byHand == 0) page.addView(padded(text("No mod yet. Copy a .zip to this device, for example in Downloads, then tap \"ADD A MOD\".", 16, grey)));
         page.addView(padded(text("Only add mods from people you trust. A deck that uses the cards of a mod loses them while the mod is off.", 13, grey)));
         notes();
         load();
     }
 
+    /** Le menu déroulant : une sorte de mods à la fois. */
+    private void menu(View under, final int[] counts) {
+        final List<Integer> kinds = new ArrayList<Integer>();
+        for (int i = 0; i < counts.length; i++) if (i < 5 || counts[i] > 0) kinds.add(i);
+        final ListPopupWindow list = new ListPopupWindow(this);
+        list.setAnchorView(under);
+        list.setWidth(Math.max(under.getWidth(), px(250)));
+        list.setModal(true);
+        list.setBackgroundDrawable(plate(Color.rgb(52, 40, 108), Color.rgb(28, 22, 62), 7 * dp, ModCard.GOLD));
+        list.setAdapter(new BaseAdapter() {
+            @Override public int getCount() { return kinds.size(); }
+            @Override public Object getItem(int at) { return kinds.get(at); }
+            @Override public long getItemId(int at) { return at; }
+            @Override public View getView(int at, View old, ViewGroup parent) {
+                int one = kinds.get(at);
+                TextView view = text(ModStore.KINDS[one] + "  (" + counts[one] + ")", 18, one == kind ? ModCard.GOLD : counts[one] == 0 ? Color.rgb(130, 134, 164) : Color.WHITE);
+                view.setTypeface(ModCard.BOLD);
+                view.setPadding(px(18), px(12), px(18), px(12));
+                return view;
+            }
+        });
+        list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> parent, View view, int at, long id) {
+                list.dismiss();
+                if (working || counts[kinds.get(at)] == 0) return;
+                kind = kinds.get(at);
+                fill();
+            }
+        });
+        list.show();
+    }
+
     private View.OnClickListener every(final boolean on) {
         return new View.OnClickListener() {
             @Override public void onClick(View view) {
-                work(on ? "Turning all mods on..." : "Turning all mods off...", new Work() {
+                work(on ? "Turning them on..." : "Turning them off...", new Work() {
                     @Override public String run() throws IOException {
-                        store.setEach(mods, on, progress());
+                        store.setEach(mods, new ArrayList<ModStore.Mod>(shown), on, progress());
                         return null;
                     }
                 });
@@ -262,7 +318,7 @@ public class ModsActivity extends Activity {
             card.note = shares.isEmpty() ? "" : "Same files as " + shares.get(0) + (shares.size() > 1 ? "..." : "");
             card.describe();
         }
-        if (count != null) count.setText(on + " of " + cards.size() + (cards.size() > 1 ? " mods on" : " mod on"));
+        if (count != null) count.setText(on + " of " + cards.size() + " on");
     }
 
     private final ModCard.Tap tap = new ModCard.Tap() {
@@ -501,7 +557,7 @@ public class ModsActivity extends Activity {
             @Override public void onClick(View view) {
                 work("Adding the mod...", new Work() {
                     @Override public String run() throws IOException {
-                        return "\"" + store.install(file, file.getName(), progress()).name + "\" is added and on.";
+                        return added(store.install(file, file.getName(), progress()));
                     }
                 });
             }
@@ -562,7 +618,9 @@ public class ModsActivity extends Activity {
                 for (Uri file : files) {
                     String name = name(file);
                     try {
-                        add(file, name);
+                        String made = add(file, name);
+                        if (trouble.length() > 0) trouble.append("\n\n");
+                        trouble.append(made);
                     } catch (IOException e) {
                         if (trouble.length() > 0) trouble.append("\n\n");
                         trouble.append(name).append("\n").append(e.getMessage());
@@ -590,7 +648,15 @@ public class ModsActivity extends Activity {
         return last == null ? "Mod.zip" : last.substring(last.lastIndexOf('/') + 1);
     }
 
-    private void add(Uri uri, String name) throws IOException {
+    /** "Added and on: Fiesta, Smolderdash." et la liste s'ouvre au bon endroit. */
+    private String added(List<ModStore.Mod> made) {
+        kind = ModStore.kind(made.get(0));
+        StringBuilder names = new StringBuilder("Added and on: ");
+        for (int i = 0; i < made.size() && i < 12; i++) names.append(i > 0 ? ", " : "").append(made.get(i).name);
+        return names.append(made.size() > 12 ? " and " + (made.size() - 12) + " more." : ".").toString();
+    }
+
+    private String add(Uri uri, String name) throws IOException {
         File copy = new File(getExternalFilesDir(null), "mod.part");
         try {
             InputStream in = getContentResolver().openInputStream(uri);
@@ -606,7 +672,7 @@ public class ModsActivity extends Activity {
             } finally {
                 in.close();
             }
-            store.install(copy, name, progress());
+            return added(store.install(copy, name, progress()));
         } finally {
             copy.delete();
         }

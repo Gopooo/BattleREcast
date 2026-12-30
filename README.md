@@ -89,9 +89,9 @@ The game and the mods are separate: a new mod never needs a new APK, and without
 2. Tap **Add a mod**. The mods already on the device, for example in Downloads, are listed there: tap **Add** next to one. **Browse files** and **Another app** look elsewhere. On BlueStacks, **Import from Windows** opens its Media Manager to take a `.zip` from the PC
 3. Tap **Play**
 
-Each mod can be turned off or deleted there. **Use mods** turns them all off at once. When two mods hold the same file, the last one turned on is used, and the other one comes back when it is turned off.
+The menu shows one kind at a time: Skylanders, single cards, stages, music, realms. A `.zip` with several characters, stages or cards becomes one mod for each of them. Each mod can be turned off or deleted there. **Use mods** turns them all off at once. When two mods hold the same file, the last one turned on is used, and the other one comes back when it is turned off.
 
-**Files you copied by hand before** are still used. **Sort into mods** turns them into one mod per character and per realm, plus one for the stages, the music and the single cards. No file is moved or lost.
+**Files you copied by hand before** are still used. **Sort into mods** turns them into one mod per character, stage, card and realm, plus one for the music. No file is moved or lost.
 
 ### Make a mod
 

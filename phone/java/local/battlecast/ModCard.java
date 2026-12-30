@@ -44,7 +44,7 @@ final class ModCard extends View {
         this.tap = tap;
         on = mod.on;
         String what = ModStore.contents(mod);
-        line = what.equals("1 character") && element.length() > 0 ? element : what;
+        line = (what.equals("1 character") || what.equals("1 card") || what.equals("1 stage")) && element.length() > 0 ? element : what;
         setClickable(true);
         describe();
     }

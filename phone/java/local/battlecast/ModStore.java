@@ -174,11 +174,12 @@ final class ModStore {
         File own = new File(store, mod.id + "/mod.png");
         if (own.isFile()) look.picture = own;
         Set<String> files = new java.util.HashSet<String>(mod.files);
-        String sheet = null, image = null, card = null;
+        String sheet = null, image = null, card = null, stage = null;
         for (String file : mod.files) {
             String[] part = file.split("/");
             if (part.length == 2 && part[0].equals("cards") && file.endsWith(".txt") && sheet == null) sheet = file;
             if (part.length == 2 && part[0].equals("cards") && file.endsWith(".card") && card == null) card = file;
+            if (in(file, "stages", ".txt") && stage == null) stage = file;
             if (image == null && (part.length == 2 && part[0].equals("stages") && file.endsWith(".jpg") || part.length == 3 && part[0].equals("realms") && part[2].equals("banner.png"))) image = file;
         }
         try {
@@ -190,12 +191,21 @@ final class ModStore {
                 File elsewhere = new File(live(), picture + ".png");          // image partagée avec un autre mod
                 if (image == null && look.picture == null && elsewhere.isFile()) look.picture = elsewhere;
             }
+            if (card != null && sheet == null) look.element = field(text(file(mod, card)), "Element").toUpperCase(Locale.ROOT);
+            if (stage != null && sheet == null) look.element = value(info(new FileInputStream(file(mod, stage))), "base", "").toUpperCase(Locale.ROOT);
             if (image == null && card != null) for (String file : mod.files) if (image == null && file.startsWith("cards/") && file.endsWith(".png")) image = file;
         } catch (IOException e) {
             // sans image
         }
         if (look.picture == null && image != null) look.picture = file(mod, image);
         return look;
+    }
+
+    static final String[] KINDS = {"SKYLANDERS", "SINGLE CARDS", "STAGES", "MUSIC", "REALMS", "OTHER FILES"};
+
+    static int kind(Mod mod) {
+        String what = contents(mod);
+        return what.contains("character") ? 0 : what.contains("realm") ? 4 : what.contains("stage") ? 2 : what.contains("music") ? 3 : what.contains("card") ? 1 : 5;
     }
 
     /** "2 characters, 12 cards, 1 stage" */
@@ -240,7 +250,7 @@ final class ModStore {
     // --- Ranger ce qui a été copié à la main ------------------------------------------------
 
     /**
-     * Fait un mod de chaque personnage, de chaque royaume, et un pour les stages, les musiques et les cartes seules.
+     * Fait un mod de chaque personnage, stage, carte et royaume, et un pour les musiques.
      * Aucun fichier ne bouge : seules les listes sont écrites. Renvoie le nombre de mods faits.
      */
     int sort() throws IOException {
@@ -254,69 +264,176 @@ final class ModStore {
             order = Math.max(order, mod.order);
         }
         for (String folder : FOLDERS) gather(new File(live(), folder), folder, known, left);
+        int count = 0;
+        for (Map.Entry<String, Set<String>> one : group(left, null).entrySet()) {
+            Mod mod = part(one, ids);
+            mod.on = true;
+            mod.order = ++order;
+            create(mod);
+            count++;
+        }
+        return count;
+    }
+
+    /** Un mod qui tient plusieurs personnages, stages ou cartes devient un mod pour chacun. Renvoie ce qu'il est devenu. */
+    private List<Mod> split(Mod mod, boolean replace) throws IOException {
+        List<Mod> parts = new ArrayList<Mod>();
+        Map<String, Set<String>> groups = units(mod) < 2 ? null : group(new TreeSet<String>(mod.files), mod);
+        if (groups == null || groups.size() < 2) {
+            parts.add(mod);
+            return parts;
+        }
+        File place = new File(store, mod.id), apart = new File(store, "_split");
+        remove(apart);
+        if (!place.renameTo(apart)) throw new IOException("cannot rename " + place);
+        mod.id = "_split";
+        Set<String> ids = new java.util.HashSet<String>();
+        if (!replace) for (Mod other : list()) ids.add(other.id);
+        for (Map.Entry<String, Set<String>> one : groups.entrySet()) {
+            Mod part = part(one, ids);
+            if (part.about.length() == 0) part.about = "From " + mod.name;
+            Mod old = replace ? load(part.id) : null;
+            if (old != null) delete(old);
+            part.author = mod.author;
+            part.version = mod.version;
+            part.on = mod.on;
+            part.order = mod.order;
+            for (String file : part.files) {
+                File waiting = parked(mod.id, file);
+                if (waiting.isFile()) move(waiting, parked(part.id, file));
+            }
+            create(part);
+            parts.add(part);
+        }
+        remove(apart);
+        return parts;
+    }
+
+    /** Sépare ce qui a été ajouté ou rangé en un bloc par une version d'avant. */
+    boolean toSplit() {
+        for (Mod mod : list()) if (units(mod) > 1) return true;
+        return false;
+    }
+
+    void splitAll() throws IOException {
+        for (Mod mod : list()) if (units(mod) > 1) split(mod, false);
+    }
+
+    private static Mod part(Map.Entry<String, Set<String>> one, Set<String> ids) {
+        Mod mod = new Mod();
+        mod.files.addAll(one.getValue());
+        String name = one.getKey().substring(one.getKey().charAt(0) < 3 ? 1 : 0), base = id(name, mod);
+        mod.name = name;
+        mod.id = base;
+        for (int i = 2; !ids.add(mod.id); i++) {
+            mod.id = base + "-" + i;
+            mod.name = name + " " + i;
+        }
+        mod.about = one.getKey().endsWith(SHARED) ? "Used by several mods: keep it on." : "";
+        return mod;
+    }
+
+    private void create(Mod mod) throws IOException {
+        StringBuilder names = new StringBuilder();
+        for (String file : mod.files) names.append(file).append('\n');
+        save(mod);
+        write(new File(store, mod.id + "/files.txt"), names.toString());           // en dernier : sans elle, le mod n'existe pas
+    }
+
+    private static final String SHARED = "Shared files";
+
+    private static boolean in(String file, String folder, String type) {
+        return file.startsWith(folder + "/") && file.endsWith(type) && file.indexOf('/', folder.length() + 1) < 0;
+    }
+
+    /** Personnages, stages, cartes et royaumes de ce mod. */
+    private static int units(Mod mod) {
+        Set<String> realms = new java.util.HashSet<String>();
+        int count = 0;
+        for (String file : mod.files) {
+            if (in(file, "cards", ".txt") || in(file, "cards", ".card") || in(file, "stages", ".txt")) count++;
+            if (file.startsWith("realms/") && file.indexOf('/', 7) > 0) realms.add(file.substring(7, file.indexOf('/', 7)));
+        }
+        return count + realms.size();
+    }
+
+    /** Range ces fichiers par nom de mod. Ils sont lus dans "from", ou dans le dossier du jeu si c'est null. */
+    private Map<String, Set<String>> group(Set<String> left, Mod from) throws IOException {
         Map<String, Set<String>> made = new java.util.LinkedHashMap<String, Set<String>>();
-        Map<String, Integer> users = new HashMap<String, Integer>();
-        for (String file : left) if (file.startsWith("cards/") && file.endsWith(".txt") && file.indexOf('/', 6) < 0) {
-            Map<String, String> card = info(new FileInputStream(new File(live(), file)));
-            if (!card.containsKey("copy") || !card.containsKey("id")) continue;
-            Set<String> mine = character(file, card, left);
-            String name = title(value(card, "name", plain(file)));
+        Set<String> buffs = new TreeSet<String>();
+        for (String file : left) if (in(file, "cards", ".buff")) buffs.add(file);
+        for (String file : left) {
+            Set<String> mine = null;
+            String name = "";
+            if (in(file, "cards", ".txt")) {
+                Map<String, String> card = info(new FileInputStream(at(from, file)));
+                if (!card.containsKey("copy") || !card.containsKey("id")) continue;
+                mine = character(file, card, left, from);
+                name = title(value(card, "name", plain(file)));
+            } else if (in(file, "stages", ".txt")) {
+                Map<String, String> sheet = info(new FileInputStream(at(from, file)));
+                String data = "stages/" + value(sheet, "data", plain(file)) + "/", start = "stages/" + plain(file) + ".";
+                mine = new TreeSet<String>();
+                for (String one : left) if (one.startsWith(data) || one.startsWith(start)) mine.add(one);
+                name = title(value(sheet, "name", plain(file)));
+            } else if (in(file, "cards", ".card")) {
+                String words = text(at(from, file));
+                mine = new TreeSet<String>();
+                mine.add(file);
+                for (String one : left) if (in(one, "cards", ".png") && words.contains("\"" + plain(one) + "\"")) mine.add(one);
+                for (String buff : buffs) {
+                    String key = field(text(at(from, buff)), "id");
+                    if (plain(buff).startsWith(plain(file)) || key.length() > 0 && words.contains("\"" + key + "\"")) mine.add(buff);
+                }
+                name = title(value(java.util.Collections.singletonMap("t", field(words, "Title")), "t", plain(file)));
+            }
+            if (mine == null) continue;
+            // une carte ou un stage peut porter le nom d'un personnage
+            name = (in(file, "cards", ".card") ? "\1" : in(file, "stages", ".txt") ? "\2" : "") + name;
             if (made.containsKey(name)) name += " (" + plain(file) + ")";
             made.put(name, mine);
-            for (String one : mine) users.put(one, users.containsKey(one) ? users.get(one) + 1 : 1);
         }
-        Set<String> shared = new TreeSet<String>(), single = new TreeSet<String>(), stages = new TreeSet<String>(), music = new TreeSet<String>(), other = new TreeSet<String>();
+        Map<String, Integer> users = new HashMap<String, Integer>();
+        for (Set<String> mine : made.values()) for (String one : mine) users.put(one, users.containsKey(one) ? users.get(one) + 1 : 1);
+        Set<String> shared = new TreeSet<String>(), music = new TreeSet<String>(), other = new TreeSet<String>();
         for (Set<String> mine : made.values()) for (java.util.Iterator<String> i = mine.iterator(); i.hasNext(); ) {
             String one = i.next();
             if (users.get(one) < 2) continue;
             shared.add(one);
             i.remove();
         }
-        left.removeAll(users.keySet());
-        for (String file : new ArrayList<String>(left)) if (file.startsWith("cards/") && file.endsWith(".card")) {
-            String words = text(new File(live(), file));
-            single.add(file);
-            for (String one : left) if (one.startsWith("cards/") && (one.endsWith(".buff") || one.endsWith(".png") && words.contains("\"" + plain(one) + "\""))) single.add(one);
-        }
-        left.removeAll(single);
         for (String file : left) {
+            if (users.containsKey(file)) continue;
             String[] part = file.split("/");
-            if (part[0].equals("stages")) stages.add(file);
-            else if (part[0].equals("music")) music.add(file);
+            if (part[0].equals("music")) music.add(file);
             else if (part[0].equals("realms") && part.length > 2) {
-                File words = new File(live(), "realms/" + part[1] + "/texts.json");
+                File words = at(from, "realms/" + part[1] + "/texts.json");
                 java.util.regex.Matcher island = java.util.regex.Pattern.compile("\"island_[^\"]*\"\\s*:\\s*\"([^\"\\\\]+)\"").matcher(words.isFile() ? text(words) : "");
                 String name = title(island.find() ? island.group(1) : part[1]);
                 if (!made.containsKey(name)) made.put(name, new TreeSet<String>());
                 made.get(name).add(file);
             } else if (part.length > 1 && !file.endsWith("/log.txt")) other.add(file);
         }
-        put(made, "Stages", stages);
-        put(made, "Music", music);
-        put(made, "Single cards", single);
-        put(made, "Shared files", shared);
-        put(made, "Other files", other);
-        int count = 0;
-        for (Map.Entry<String, Set<String>> one : made.entrySet()) {
-            if (one.getValue().isEmpty()) continue;
-            Mod mod = new Mod();
-            mod.name = one.getKey();
-            String base = id(mod.name);
-            mod.id = base;
-            for (int i = 2; !ids.add(mod.id); i++) {
-                mod.id = base + "-" + i;
-                mod.name = one.getKey() + " " + i;
-            }
-            mod.about = one.getKey().equals("Shared files") ? "Used by several characters: keep it on." : "";
-            mod.on = true;
-            mod.order = ++order;
-            StringBuilder names = new StringBuilder();
-            for (String file : one.getValue()) names.append(file).append('\n');
-            save(mod);
-            write(new File(store, mod.id + "/files.txt"), names.toString());       // en dernier : sans elle, le mod n'existe pas
-            count++;
+        String start = from == null ? "" : from.name + " - ";
+        if (from != null) {                                 // d'un mod ajouté : on ne sait pas à quoi le reste sert
+            shared.addAll(other);
+            other.clear();
         }
-        return count;
+        put(made, start + "Music", music);
+        put(made, start + SHARED, shared);
+        put(made, start + "Other files", other);
+        for (java.util.Iterator<Set<String>> i = made.values().iterator(); i.hasNext(); ) if (i.next().isEmpty()) i.remove();
+        return made;
+    }
+
+    private File at(Mod from, String file) {
+        return from == null ? new File(live(), file) : file(from, file);
+    }
+
+    /** "Title": "AIR STRIKE" -> AIR STRIKE */
+    private static String field(String json, String name) {
+        java.util.regex.Matcher found = java.util.regex.Pattern.compile("\"" + name + "\"\\s*:\\s*\"([^\"\\\\]*)\"").matcher(json);
+        return found.find() ? found.group(1) : "";
     }
 
     private static void put(Map<String, Set<String>> made, String name, Set<String> files) {
@@ -334,14 +451,14 @@ final class ModStore {
     }
 
     /** Tout ce que nomme la fiche d'un personnage : attaques, effets, images, modèle, sons. */
-    private Set<String> character(String file, Map<String, String> card, Set<String> left) throws IOException {
+    private Set<String> character(String file, Map<String, String> card, Set<String> left, Mod from) throws IOException {
         Set<String> mine = new TreeSet<String>();
         mine.add(file);
         StringBuilder words = new StringBuilder();
         for (String key : new String[] {"basic", "special", "cards", "buffs"}) for (String one : value(card, key, "").split(",")) {
             String name = "cards/" + one.trim();
             if (!left.contains(name) || !mine.add(name)) continue;
-            words.append(text(new File(live(), name)));
+            words.append(text(at(from, name)));
         }
         String picture = value(card, "picture", plain(file)), look = value(card, "look", ""), voice = value(card, "voice", "");
         String model = "battlemode/characters/" + value(card, "file", "").toLowerCase(Locale.ROOT) + ".slq", json = words.toString();
@@ -386,11 +503,11 @@ final class ModStore {
         if (!on) empty(live());
     }
 
-    /** Tous les mods, un par un : contrairement à setAll, le choix de chacun change. */
-    void setEach(List<Mod> all, boolean on, Progress progress) throws IOException {
-        for (int i = 0; i < all.size(); i++) {
-            if (all.get(i).on != on) set(all.get(i), on, all);
-            if (progress != null) progress.at((i + 1) * 1000 / all.size());
+    /** Ces mods-là, un par un : contrairement à setAll, le choix de chacun change. */
+    void setEach(List<Mod> all, List<Mod> some, boolean on, Progress progress) throws IOException {
+        for (int i = 0; i < some.size(); i++) {
+            if (some.get(i).on != on) set(some.get(i), on, all);
+            if (progress != null) progress.at((i + 1) * 1000 / some.size());
         }
         if (!on) empty(live());
     }
@@ -443,8 +560,8 @@ final class ModStore {
 
     // --- Ajouter ------------------------------------------------------------------------
 
-    /** Installe un .zip et l'active. Le même mod (même nom) est remplacé. */
-    Mod install(File file, String fileName, Progress progress) throws IOException {
+    /** Installe un .zip et l'active, en un mod par personnage, stage ou carte. Le même mod (même nom) est remplacé. */
+    List<Mod> install(File file, String fileName, Progress progress) throws IOException {
         ZipFile zip;
         try {
             zip = new ZipFile(file);
@@ -496,7 +613,7 @@ final class ModStore {
             mod.author = value(info, "author", "");
             mod.version = value(info, "version", "");
             mod.about = value(info, "about", "");
-            mod.id = id(mod.name);
+            mod.id = id(mod.name, mod);
             byte[] buffer = new byte[1 << 16];
             long done = 0;
             int shown = -1;
@@ -543,7 +660,7 @@ final class ModStore {
             if (!fresh.renameTo(place)) throw new IOException("cannot write " + place);
             save(mod);
             set(mod, true);
-            return mod;
+            return split(mod, true);
         } finally {
             zip.close();
             remove(fresh);
@@ -631,6 +748,11 @@ final class ModStore {
         String last = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         for (String type : TYPES) if (last.equals(type)) return true;
         return false;
+    }
+
+    private static String id(String name, Mod mod) {
+        int kind = kind(mod);
+        return (kind == 1 ? "card-" : kind == 2 ? "stage-" : "") + id(name);
     }
 
     private static String id(String name) {
