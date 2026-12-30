@@ -40,6 +40,7 @@ public static class LocalCards
         materials = new Dictionary<string, Material>();
         singles = new List<string>();
         LocalLooks.Clear();
+        LocalCode.Load();
         try
         {
             if (!Directory.Exists(Folder)) return;

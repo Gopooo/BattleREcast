@@ -21,7 +21,8 @@ public static class LocalCode
     static int[] failed;
     static string scene;
 
-    static void Load()
+    // Au premier besoin ; avant la lecture des cartes (Cards.cs), pour qu'elles trouvent les actions ajoutees par les mods.
+    public static void Load()
     {
         if (loaded) return;
         loaded = true;
