@@ -1,7 +1,8 @@
-// Mod "Free cam": a free camera in battle, with a button in the window of the gear and the C key. Needs "Unlock all".
+// Mod "Free cam": a free camera in battle, with a button in the window of the gear and the C key.
 // Its camera is laid over those of the game, which keep working below: the interface is hidden, and all comes back as before on leaving.
 using System;
 using System.Reflection;
+using BattleMode;
 using UnityEngine;
 
 public static class Mod
@@ -41,16 +42,17 @@ public static class Mod
     public static void Draw()
     {
         if (!LocalCamera.IsFighting()) { if (eye != null) Leave(); return; }
-        bool asking = LocalCamera.Asking();
+        GameObject window = GUIManager.Instance == null ? null : GUIManager.Instance.m_confirmationPanel;
+        bool asking = !On && window != null && window.activeInHierarchy;
         if (asking && door == null && !plain)
         {
-            try { door = LocalCamera.Door("FREE CAM", !LocalCamera.IsOffline(), false, new EventDelegate.Callback(Pressed)); }
+            try { door = LocalCamera.Door("FREE CAM", !LocalCamera.IsOffline() || !LocalCamera.IsUnlocked(), false, new EventDelegate.Callback(Pressed)); }
             catch (Exception e) { Debug.LogException(e); }
             plain = door == null;
         }
         if (Event.current.type == EventType.Repaint)
         {
-            if (Input.GetKeyDown(KeyCode.C)) { if (On) Leave(); else if (LocalCamera.IsUnlocked()) Enter(); }
+            if (Input.GetKeyDown(KeyCode.C)) { if (On) Leave(); else Enter(); }
             if (On) Move();
         }
         bool on = On;

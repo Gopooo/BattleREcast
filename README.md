@@ -217,12 +217,13 @@ These three buttons used to open web pages that no longer exist.
 
 If you use the server on the PC, you can also open the last two in your browser: `http://localhost:8000/vuforia` and `http://localhost:8000/options`.
 
-With **unlock all**, two more buttons appear in the Settings window during a battle against the computer:
+The mod [`Free_cam.zip`](mod-examples/Free_cam.zip) adds a **FREE CAM** button to the Settings window during a battle, to move the camera freely around the stage.
 
-- **FREE CAM**, with the mod [`Free_cam.zip`](mod-examples/Free_cam.zip): move the camera freely around the stage
+With **unlock all**, one more button appears there during a battle against the computer:
+
 - **DEBUG CHEATS**: the developers' own test commands, a viewer for characters, cards, animations and effects (some of them were never used in the game), infinite turn and invincibility
 
-They never work in a match against another player.
+It never works in a match against another player.
 
 ## Multiplayer
 
@@ -293,7 +294,7 @@ The server's messages are in French for now.
 
 **Graphismes HD et vrai Kaos (facultatif) :** si tu as aussi ta copie de la version iPad 1.4.3673 (`.ipa`), choisis-la dans la troisième case du builder. Il convertit les décors, les personnages, les cartes et les menus de l'iPad pour Android. L'APK fait alors environ 750 Mo. Testé dans BlueStacks 5, pas encore sur téléphone.
 
-**Free Play** est un combat contre l'ordinateur où tu choisis le décor, la musique, les ennemis et leur niveau. Avec **unlock all** (dans MORE OPTIONS), la fenêtre Settings donne aussi un menu de triche (et une caméra libre avec le mod `Free_cam.zip`) pendant les combats contre l'ordinateur.
+**Free Play** est un combat contre l'ordinateur où tu choisis le décor, la musique, les ennemis et leur niveau. Avec **unlock all** (dans MORE OPTIONS), la fenêtre Settings donne aussi un menu de triche pendant les combats contre l'ordinateur. Le mod `Free_cam.zip` ajoute une caméra libre.
 
 Il existe aussi une version BlueStacks avec le serveur sur le PC : voir plus haut, en anglais.
 
