@@ -122,6 +122,8 @@ A mod can also change how the game works. Put a .NET 3.5 library in `code/<name>
 
 From there, all the classes and objects of the game can be used. Errors are written in the Android log with the word `MODCODE`. A full example is in [`mod-examples/music_button`](mod-examples/music_button), ready to add with [`Music_button.zip`](mod-examples/Music_button.zip).
 
+Code can also add new actions for cards. [`mod-examples/health_swap`](mod-examples/health_swap) adds `SwapHealth` to the list of the game (`Damage`, `Heal`, `DrawCards`...) and a card that uses it. Both are in [`Health_Swap.zip`](mod-examples/Health_Swap.zip). Against a friend, both players need the same mod. For this, compile with the `Assembly-CSharp.dll` of the APK made by the builder.
+
 A mod with code is always added turned off, and the game warns before turning it on: only use code from people you trust.
 
 ### What the folders hold

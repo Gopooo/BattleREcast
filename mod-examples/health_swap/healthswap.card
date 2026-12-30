@@ -1,0 +1,148 @@
+{
+ "Title": "HEALTH SWAP",
+ "Text": "Your active Skylander and the active enemy swap their health.",
+ "Note": "New card, not from the original game. Its effect is the code of code/health_swap.dll. The visual effect, the animations and the sound are those of Switcheroo.",
+ "CardName": "healthswap",
+ "CardDescription": "healthswap",
+ "Element": "NONE",
+ "DropTarget": {
+  "targetSelector": "ALL",
+  "playerSelector": "ENEMY",
+  "filter": "HEALTH > 0 && ISCHARACTER && ISACTIVE"
+ },
+ "PortraitMaterialOrTexturePaths": [
+  "plus_healthswap"
+ ],
+ "GemCost": 5,
+ "DropSFXName": "DropCard",
+ "LiftSFXName": "PickCard",
+ "CardType": "OffensiveSpell",
+ "SFXMapping": [],
+ "ToolTipID": 0,
+ "CardVariant": "None",
+ "IsTargetable": true,
+ "CardRarity": "epic",
+ "IsEligibleForAutoPopulation": false,
+ "IsCollectable": true,
+ "OnDropCardJson": [
+  {
+   "Action": "PlaySFX",
+   "Args": {
+    "Looping": false,
+    "Name": "Play_Switcheroo",
+    "Pitch": 1.0,
+    "Volume": 1.0,
+    "Target": "ActivePlayerCharacter"
+   }
+  },
+  {
+   "Action": "PlayAnim",
+   "Args": {
+    "AnimIndex": 1,
+    "AnimType": "CastType",
+    "Target": "ActivePlayerCharacter"
+   }
+  },
+  {
+   "Action": "Delay",
+   "Args": {
+    "duration": 0.3,
+    "Target": "DropTarget"
+   }
+  },
+  {
+   "Action": "SpawnVFX",
+   "Args": {
+    "SocketName": "FXJoint_Root",
+    "VfxName": "GENERIC/VFX_SWITCHEROO_STATIONARY_OUT",
+    "Target": "ActivePlayerCharacter"
+   }
+  },
+  {
+   "Action": "SpawnVFX",
+   "Args": {
+    "SocketName": "FXJoint_Root",
+    "VfxName": "GENERIC/VFX_SWITCHEROO_STATIONARY_OUT",
+    "Target": "DropTarget"
+   }
+  },
+  {
+   "Action": "Delay",
+   "Args": {
+    "duration": 2.0,
+    "Target": "DropTarget"
+   }
+  },
+  {
+   "Action": "SpawnVFX",
+   "Args": {
+    "SocketName": "FXJoint_Root",
+    "VfxName": "GENERIC/VFX_SWITCHEROO_STATIONARY_IN",
+    "Target": "ActivePlayerCharacter"
+   }
+  },
+  {
+   "Action": "SpawnVFX",
+   "Args": {
+    "SocketName": "FXJoint_Root",
+    "VfxName": "GENERIC/VFX_SWITCHEROO_STATIONARY_IN",
+    "Target": "DropTarget"
+   }
+  },
+  {
+   "Action": "PlayAnim",
+   "Args": {
+    "AnimIndex": 2,
+    "AnimType": "ReactType",
+    "Target": "DropTarget"
+   }
+  },
+  {
+   "Action": "Delay",
+   "Args": {
+    "duration": 0.3,
+    "Target": "DropTarget"
+   }
+  },
+  {
+   "Action": "SwapHealth",
+   "Args": {
+    "Target": "ActivePlayerCharacter",
+    "With": "DropTarget"
+   }
+  },
+  {
+   "Action": "Delay",
+   "Args": {
+    "duration": 1.96,
+    "sync": true,
+    "Target": "DropTarget"
+   }
+  }
+ ],
+ "AIInfo": {
+  "CardSelector": {
+   "DoNotPlay": "ActivePlayerCharacter.HEALTH >= ActiveEnemyCharacter.HEALTH",
+   "DefinitelyPlay": "false",
+   "AlwaysPlay": "true",
+   "TryNotToPlay": "false"
+  },
+  "CardScore": {
+   "OffensiveScore": 0.8,
+   "DefensiveScore": 0,
+   "OffensiveBuffScore": 0,
+   "DefensiveBuffScore": 0,
+   "GeneralScore": 0.8
+  },
+  "TargetEvaluator": [
+   {
+    "TargetQuery": "ISCHARACTER",
+    "TieBreakerQueryType": "MAX",
+    "TieBreakerQuery": "HEALTH"
+   }
+  ],
+  "PreComboCards": []
+ },
+ "id": "c4d70002-5b1e-4c0a-9f00-000000000001",
+ "SetId": 1
+}
