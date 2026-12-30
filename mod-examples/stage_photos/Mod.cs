@@ -7,7 +7,7 @@ using UnityEngine;
 
 public static class Mod
 {
-    const string Key = "battlecast_stage_photos";
+    const string Key = "battlecast_stage_photos_2";
     static readonly int[] stages = { 1, 2, 3, 11, 10, 6, 7, 8, 4, 9 };         // AIR to DOJO, as in the choice STAGE
 
     static UILabel label;
@@ -104,6 +104,7 @@ public static class Mod
         // Only what came with this stage is drawn, and only its lights are on, for the time of this picture
         List<Renderer> hidden = new List<Renderer>();
         List<Light> dark = new List<Light>();
+        List<Projector> shadows = new List<Projector>();          // those of the characters on the ground
         RenderTexture before = RenderTexture.active, old = eye.targetTexture;
         RenderTexture large = RenderTexture.GetTemporary(2560, 1440, 24), small = RenderTexture.GetTemporary(1280, 720, 0);      // reduced after: smooth edges
         try
@@ -112,6 +113,8 @@ public static class Mod
             for (int i = 0; i < all.Length; i++) if (all[i].enabled && !Mine(all[i].transform)) { all[i].enabled = false; hidden.Add(all[i]); }
             Light[] lights = UnityEngine.Object.FindObjectsOfType<Light>();
             for (int i = 0; i < lights.Length; i++) if (lights[i].enabled && !Mine(lights[i].transform)) { lights[i].enabled = false; dark.Add(lights[i]); }
+            Projector[] marks = UnityEngine.Object.FindObjectsOfType<Projector>();
+            for (int i = 0; i < marks.Length; i++) if (marks[i].enabled && !Mine(marks[i].transform)) { marks[i].enabled = false; shadows.Add(marks[i]); }
             eye.targetTexture = large;
             eye.Render();
             Graphics.Blit(large, small);
@@ -132,6 +135,7 @@ public static class Mod
             RenderTexture.ReleaseTemporary(small);
             for (int i = 0; i < hidden.Count; i++) hidden[i].enabled = true;
             for (int i = 0; i < dark.Count; i++) dark[i].enabled = true;
+            for (int i = 0; i < shadows.Count; i++) shadows[i].enabled = true;
         }
     }
 

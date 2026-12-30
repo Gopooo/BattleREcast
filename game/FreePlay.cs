@@ -23,8 +23,10 @@ public static class LocalFreePlay
     static List<CardInformation> enemies, enemyCards;
     static string[] tracks;                         // musiques du joueur
     static Texture2D picture;                       // image du panneau
-    static Rect place;                              // ou est le dessin dans cette image, de 0 a 1 ; vide : pas trouve
-    static UITexture view;                          // le stage choisi, par-dessus ce dessin
+    static Color32[] frame;                         // le cadre du panneau, ou le stage choisi est dessine a la place de l'image ; null : pas trouve
+    static bool[] hole;                             // les points de ce dessin
+    static int frameWide, frameHigh, holeX, holeY, holeWide, holeHigh;
+    static Texture2D stage;                         // le panneau avec le stage choisi
     static int seen;                                // celui qui est montre, 0 : aucun
 
     public const int Stage = 0, Music = 1;
@@ -142,7 +144,6 @@ public static class LocalFreePlay
 
         try { Paint(made.GetComponent<UITexture>(), menu.m_storyButton.GetComponent<UITexture>()); }
         catch (Exception e) { Debug.LogException(e); }                  // au pire, l'image reste celle de VS
-        view = null;
         seen = 0;
         row = null;
         try { if (title != null) Settings(made, c.InverseTransformPoint(a.position).x); }
@@ -196,8 +197,7 @@ public static class LocalFreePlay
         if (wide < w / 2 || high < h / 2 || wide > w * 95 / 100 || high > h * 9 / 10) return null;     // autre dessin que prevu : on garde celle de VS
 
         // Un liseret de l'image d'origine reste au bord, et les coins ronds aussi.
-        float thin = wide * 0.0045f;
-        place = new Rect((x0 + thin) / w, (y0 + thin) / h, (wide - 2f * thin) / w, (high - 2f * thin) / h);
+        Hollow(vs, story, x0, y0, x1, y1);
         float inset = wide * 0.0045f, round = wide * 0.0205f;
         int left = (int)(wide * 0.08f), right = (int)(wide * 0.15f), edge = (int)(wide * 0.012f) + 1;
         for (int y = y0; y <= y1; y++)
@@ -333,62 +333,66 @@ public static class LocalFreePlay
     {
         try
         {
-            int now = open && panel != null && place.width > 0f && Get(Test) == 0 ? Get(Stage) : 0;
-            if (view != null && now == seen) return;
+            int now = open && panel != null && frame != null && Get(Test) == 0 ? Get(Stage) : 0;
+            if (now == seen) return;
             seen = now;
-            Texture2D from = now > 0 ? Picture(now) : null;
-            if (view != null)
+            if (panel == null || frame == null) return;
+            Texture2D from = now > 0 ? Picture(now) : null, made = null;
+            if (from != null)
             {
-                if (view.mainTexture != null) UnityEngine.Object.Destroy(view.mainTexture);
-                view.mainTexture = null;
-                view.gameObject.SetActive(false);
+                made = Framed(from);
+                UnityEngine.Object.Destroy(from);
             }
-            if (from == null) return;
-            UITexture under = panel.GetComponent<UITexture>();
-            Vector3[] corners = under.localCorners;
-            float wide = (corners[2].x - corners[0].x) * place.width, high = (corners[2].y - corners[0].y) * place.height;
-            Texture2D cut = Cut(from, wide / high);
-            UnityEngine.Object.Destroy(from);
-            if (view == null)
-            {
-                GameObject made = new GameObject("StagePicture");
-                made.layer = panel.gameObject.layer;
-                Transform t = made.transform;
-                t.parent = panel.transform;
-                t.localRotation = Quaternion.identity;
-                t.localScale = new Vector3(1f, 1f, 1f);
-                t.localPosition = new Vector3(corners[0].x + (corners[2].x - corners[0].x) * place.center.x, corners[0].y + (corners[2].y - corners[0].y) * place.center.y, 0f);
-                view = made.AddComponent<UITexture>();
-                view.shader = under.shader;
-                view.depth = under.depth + 1;
-                view.width = Mathf.RoundToInt(wide);
-                view.height = Mathf.RoundToInt(high);
-            }
-            view.mainTexture = cut;
-            view.gameObject.SetActive(true);
+            panel.GetComponent<UITexture>().mainTexture = made != null ? made : picture;
+            if (stage != null) UnityEngine.Object.Destroy(stage);
+            stage = made;
         }
-        catch (Exception e) { Debug.LogException(e); }          // au pire, l'image de FREE PLAY reste
+        catch (Exception e) { Debug.LogException(e); }
     }
 
-    // Le milieu d'une image, a la forme du cadre, avec ses coins ronds.
-    static Texture2D Cut(Texture2D from, float shape)
+    // Le panneau, avec le milieu de cette image dans son cadre.
+    static Texture2D Framed(Texture2D from)
     {
-        int w = Mathf.Min(from.width, Mathf.RoundToInt(from.height * shape)), h = Mathf.Min(from.height, Mathf.RoundToInt(w / shape));
-        Color[] all = from.GetPixels((from.width - w) / 2, (from.height - h) / 2, w, h);
-        float round = w * 0.0205f;
-        int side = Mathf.CeilToInt(round);
-        for (int y = 0; y < side; y++)
-            for (int x = 0; x < side; x++)
-            {
-                float cx = round - x - 0.5f, cy = round - y - 0.5f, a = Mathf.Clamp01(round - Mathf.Sqrt(cx * cx + cy * cy) + 0.5f);
-                if (cx <= 0f || cy <= 0f) continue;
-                all[y * w + x].a = all[y * w + w - 1 - x].a = all[(h - 1 - y) * w + x].a = all[(h - 1 - y) * w + w - 1 - x].a = a;
-            }
-        Texture2D made = new Texture2D(w, h, TextureFormat.ARGB32, true);
-        made.SetPixels(all);
+        int wide = Mathf.Max(holeWide, Mathf.RoundToInt(from.width * (float)holeHigh / from.height)), high = Mathf.Max(holeHigh, Mathf.RoundToInt(from.height * (float)wide / from.width));
+        int left = (wide - holeWide) / 2, low = (high - holeHigh) / 2;
+        Color32[] all = (Color32[])frame.Clone(), of = Read(from, wide, high);
+        for (int y = 0; y < holeHigh; y++)
+        {
+            int to = (holeY + y) * frameWide + holeX, at = (low + y) * wide + left;
+            for (int x = 0; x < holeWide; x++) if (hole[to + x]) all[to + x] = of[at + x];
+        }
+        Texture2D made = new Texture2D(frameWide, frameHigh, TextureFormat.ARGB32, true);
+        made.SetPixels32(all);
         made.Apply();
         made.wrapMode = TextureWrapMode.Clamp;
         return made;
+    }
+
+    // Trouve les points du dessin dans le panneau : la ou les images de VS et de STORY different, jusqu'au cadre, et tout ce qui est entre.
+    static void Hollow(Texture vs, Texture story, int x0, int y0, int x1, int y1)
+    {
+        int k = vs.width < 700 ? 2 : 1, w = vs.width * k, h = vs.height * k;            // un petit panneau est agrandi : le stage y est plus net
+        Color32[] a = Read(vs, w, h), b = Read(story, w, h);
+        int edge = 4 * k, left = Mathf.Max(0, x0 * k - edge), low = Mathf.Max(0, y0 * k - edge), right = Mathf.Min(w - 1, x1 * k + k - 1 + edge), top = Mathf.Min(h - 1, y1 * k + k - 1 + edge);
+        int corner = (int)((x1 - x0 + 1) * k * 0.03f) + edge;
+        bool[] made = new bool[w * h];
+        for (int y = low; y <= top; y++)
+            for (int x = left; x <= right; x++)
+            {
+                int i = y * w + x, dx = Mathf.Min(x - left, right - x), dy = Mathf.Min(y - low, top - y);
+                bool inside = dx >= 2 * edge && dy >= 2 * edge && (dx >= corner || dy >= corner);
+                made[i] = inside || Mathf.Abs(a[i].r - b[i].r) + Mathf.Abs(a[i].g - b[i].g) + Mathf.Abs(a[i].b - b[i].b) > 24;
+            }
+        // Au bord, un point ou les deux images se ressemblent par hasard n'est pas du cadre : ses voisins vers l'interieur et l'exterieur decident.
+        for (int y = low + 1; y < top; y++)
+            for (int x = left + 1; x < right; x++)
+            {
+                int i = y * w + x;
+                if (!made[i] && (made[i - 1] && made[i + 1] || made[i - w] && made[i + w])) made[i] = true;
+            }
+        frame = a; hole = made;
+        frameWide = w; frameHigh = h;
+        holeX = left; holeY = low; holeWide = right - left + 1; holeHigh = top - low + 1;
     }
 
     // Premier appui : les reglages. Deuxieme appui : le jeu.

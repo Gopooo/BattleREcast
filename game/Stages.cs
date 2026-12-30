@@ -80,8 +80,18 @@ public static class LocalStages
         Camera eye = Camera.main;
         if (eye == null) return;
         RenderTexture before = RenderTexture.active, old = eye.targetTexture, room = RenderTexture.GetTemporary(960, 540, 24);
+        List<Renderer> hidden = new List<Renderer>();                   // les personnages et leurs ombres, le temps de la photo
+        List<Projector> shadows = new List<Projector>();
         try
         {
+            BattleMode.CharacterBase[] all = UnityEngine.Object.FindObjectsOfType<BattleMode.CharacterBase>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                Renderer[] parts = all[i].GetComponentsInChildren<Renderer>();
+                for (int j = 0; j < parts.Length; j++) if (parts[j].enabled) { parts[j].enabled = false; hidden.Add(parts[j]); }
+            }
+            Projector[] dark = UnityEngine.Object.FindObjectsOfType<Projector>();
+            for (int i = 0; i < dark.Length; i++) if (dark[i].enabled && dark[i].name.StartsWith("Blob Shadow")) { dark[i].enabled = false; shadows.Add(dark[i]); }
             eye.targetTexture = room;
             eye.Render();
             RenderTexture.active = room;
@@ -92,6 +102,8 @@ public static class LocalStages
             UnityEngine.Object.Destroy(t);
         }
         catch (Exception e) { Debug.LogException(e); }
+        for (int i = 0; i < hidden.Count; i++) hidden[i].enabled = true;
+        for (int i = 0; i < shadows.Count; i++) shadows[i].enabled = true;
         eye.targetTexture = old;
         RenderTexture.active = before;
         RenderTexture.ReleaseTemporary(room);
