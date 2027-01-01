@@ -4,7 +4,7 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 
 **As faithful to the original as possible.** The cards, characters, statistics, missions and pictures are those of the game. The original server was lost, so part of what it sent had to be rebuilt, such as the odds in packs, some prices and the daily quests. [Here is the full list](#what-is-original-and-what-is-rebuilt), with everything that was added.
 
-**Why some texts are missing.** The game did not contain its own texts. It downloaded them from the server each time it started, and kept no copy. When the server closed, they were lost, probably for good. 1,771 of 3,427 have been recovered so far. The others show their internal name, such as `friends_status_offline`: nothing is invented to fill the gap. An old video or screenshot of the game can bring one back.
+**Why some texts are missing.** The game did not contain its own texts. It downloaded them from the server each time it started, and kept no copy. When the server closed, they were lost, probably for good. 1,889 of 3,439 have been recovered so far. The others show their internal name, such as `friends_status_offline`: nothing is invented to fill the gap. An old video or screenshot of the game can bring one back.
 
 **No game file is included.** You need your own copy of the original game: the 1.4.1187 APK and its OBB file. Please do not ask for them here.
 
@@ -12,13 +12,43 @@ Skylanders Battlecast (Android, 2016) stopped working when its servers closed. B
 
 <img src="images/main-menu.jpg" width="100%" alt="Main menu of the game">
 
+## New in 1.18.1: mods
+
+- **Mods**: add Skylanders, cards, stages, music, story realms or changes to the game from a `.zip`, without building a new APK. Each one can be turned on or off. Without mods, the game is the original one. See [Your own files](#your-own-files)
+- **Mods with code**: a mod can change more than 10,000 functions of the game
+- **[Ready-made mods](mod-examples)**: free camera, [`Showcase_cam.zip`](mod-examples/Showcase_cam.zip) (a camera that turns around your Skylander and films the attacks: **SHOWCASE** in the Settings window during a battle), music button, FPS counter, stage gallery and a new card
+- **The free camera is now a mod**: add [`Free_cam.zip`](mod-examples/Free_cam.zip) to get it back
+
+Confirmed in BlueStacks 5. This version has not been tried on a phone yet: reports are welcome, and 1.5.2 stays available in the Releases.
+
+## New in 1.5.2
+
+- **Random colours repaired**: on some phones and PCs, the wings of Whirlwind and some weapons, such as the knives of Stealth Elf, were covered with random colours. The original game read a colour that it never set. The builder now sets it
+
+## New in 1.5.1
+
+- **Multiplayer fixed**: a challenge sent to a friend is no longer cancelled after 30 seconds once it is accepted. You have time to choose your team
+- **The full collection**: with **unlock all**, the collection shows every character and card, with the enemies, the bosses, the relics and **the 32 cards that never came out**
+- **Relief repaired** on some characters (Eruptor, Stealth Elf, Hex...). It is a box in the builder: untick it to keep the original look
+- **More texts recovered**: enemy cards, never released cards, card keywords and online messages. None of them is invented
+
+<img src="images/never-released-cards.jpg" width="100%" alt="Five of the 32 cards that never came out">
+
+<details><summary>See the 32 cards</summary>
+
+<img src="images/never-released-all.jpg" width="100%" alt="The 32 cards that never came out">
+
+</details>
+
+The makers of the game did not finish all of them: about a third have an effect, an animation or an icon missing, and Volatile Arc does nothing. Two still have no known text, Chain Reaction and Dragon's Secret.
+
 ## What works
 
 - Story mode, versus against the computer, collection, decks, packs, daily spin, quests, featured cards, shop
 - **On a phone without a PC**: the server is inside the game
 - **Multiplayer**: two people, on the same network or far apart, play a real versus match. Wins, XP and quests count for both
 - **Free Play**: a battle against the computer where you choose the stage, the music, the enemies and their level. Tap the right or the left half of STAGE and MUSIC for the next or the previous one: the stage is shown on the picture. The mod [`Stage_gallery.zip`](mod-examples/Stage_gallery.zip) shows them all on full pages instead, and [`Stage_photos.zip`](mod-examples/Stage_photos.zip) takes the pictures of the 10 stages of the game, without the characters, during your next battle
-- **All the characters**: with **unlock all**, the enemies and the bosses can be in your team too
+- **All the characters**: with **unlock all**, the enemies and the bosses can be in your team too, and the collection shows them with every card, even the ones that were never given out
 - **Missing relief repaired**: a shader of the original game never compiled, so the relief of some characters (Eruptor, Stealth Elf, Hex...) was in the files but never shown. `BattlecastBuilder.exe` repairs it with the game's own code and textures. Untick the box in the builder to keep the graphics exactly as they were
 - **HD graphics** and **the real Kaos**, if you also have the iPad version of the game (see below)
 - Coins are free. The game can no longer start a real payment
@@ -233,7 +263,7 @@ These three buttons used to open web pages that no longer exist.
 |---|---|
 | **MAX FPS** | 30, 60, 90, 120, 144, 165 or 240 |
 | **VUFORIA KEY** | Paste your own key to scan real cards |
-| **MORE OPTIONS** | Your name and friend code, VS against a friend, backups, new game, and **unlock all**: every card and mission, and you can put the enemies and bosses in your team (Kaos is in the Magic tab) |
+| **MORE OPTIONS** | Your name and friend code, VS against a friend, backups, new game, and **unlock all**: every card and mission, enemies and never released cards included, and you can put the enemies and bosses in your team (Kaos is in the Magic tab) |
 
 If you use the server on the PC, you can also open the last two in your browser: `http://localhost:8000/vuforia` and `http://localhost:8000/options`.
 
@@ -269,7 +299,7 @@ The licence key shipped with the game was cancelled. Create a free Basic licence
 
 The game itself is original. The server was lost, so its answers had to be rebuilt.
 
-- **Texts:** the 1,771 that were recovered come from what is left in the game's files, videos, screenshots, the wiki and other fans.
+- **Texts:** the 1,889 that were recovered come from what is left in the game's files, videos, screenshots, the wiki and other fans. The texts of many enemy cards were read on the card pictures of [battlecastcards.netlify.app](https://battlecastcards.netlify.app/enemies), a website by Legends of Skylands, and those of the never released cards on the captures that dark52 posted on [the darkSpyro forum](https://forum.darkspyro.net/spyro/viewposts.php?topic=131565) in 2016.
 - **Rebuilt, because it came from the server:** XP per match, the Skylanders Level, some level-up prices, the content and the odds of packs, the prizes of the daily spin, the cards on sale each day, the magic ticket meter, the daily coins and the time to answer a challenge. They are based on what could be observed, and estimated where nothing was found.
 - **Daily quests:** their kinds come from the game. Their wording, goals and rewards are rebuilt.
 - **Free Play:** the game's files contain an unfinished mode with this name. Its settings window, its picture (made from the game's own pictures, on your device) and the choice of the enemies are new.
@@ -305,7 +335,13 @@ The server's messages are in French for now.
 
 **Le plus fidèle possible au jeu d'origine :** les cartes, les personnages, les statistiques, les missions et les images sont ceux du jeu. Le serveur d'origine étant perdu, une partie de ce qu'il envoyait est reconstituée (contenu des packs, certains prix, quêtes du jour…). La liste complète, avec ce qui a été ajouté, est plus haut, en anglais.
 
-**Pourquoi il manque des textes :** le jeu ne contenait pas ses propres textes. Il les téléchargeait depuis le serveur à chaque démarrage, sans en garder de copie. À la fermeture du serveur, ils ont été perdus, sans doute pour toujours. 1 771 sur 3 427 ont été retrouvés pour l'instant. Les autres affichent leur nom interne, par exemple `friends_status_offline` : rien n'est inventé pour boucher le trou. Une vieille vidéo ou une capture du jeu peut permettre d'en retrouver un.
+**Pourquoi il manque des textes :** le jeu ne contenait pas ses propres textes. Il les téléchargeait depuis le serveur à chaque démarrage, sans en garder de copie. À la fermeture du serveur, ils ont été perdus, sans doute pour toujours. 1 889 sur 3 439 ont été retrouvés pour l'instant. Les autres affichent leur nom interne, par exemple `friends_status_offline` : rien n'est inventé pour boucher le trou. Une vieille vidéo ou une capture du jeu peut permettre d'en retrouver un.
+
+**Nouveau dans la 1.18.1 :** les mods. Tu ajoutes des Skylanders, des cartes, des stages, des musiques ou des changements du jeu avec un `.zip`, sans refaire l'APK, et chacun s'active ou se coupe. Sans mod, le jeu reste celui d'origine. La caméra libre est devenue un mod (`Free_cam.zip`). Testé dans BlueStacks 5, pas encore sur téléphone : la 1.5.2 reste disponible dans les Releases.
+
+**Nouveau dans la 1.5.2 :** les couleurs bizarres sur les ailes de Whirlwind et sur certaines armes (couteaux de Stealth Elf...) sont réparées. C'était une erreur du jeu d'origine, visible seulement sur certains téléphones et PC.
+
+**Nouveau dans la 1.5.1 :** le défi entre amis n'est plus annulé après 30 secondes une fois accepté ; avec **unlock all**, la collection montre toutes les cartes, ennemis, boss, reliques et les 32 cartes jamais sorties comprises ; le relief manquant de certains personnages est réparé (une case à décocher dans le builder pour garder l'aspect d'origine) ; des textes en plus ont été retrouvés.
 
 1. Télécharge `BattlecastBuilder.exe` dans la page Releases et ouvre-le. Pas besoin de Python.
 2. Choisis ton APK et ton OBB (ou seulement ton `.xapk`), puis appuie sur **Build**.
